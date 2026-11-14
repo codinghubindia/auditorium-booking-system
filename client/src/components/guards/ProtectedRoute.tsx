@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
-import { LoadingSpinner } from '../common/LoadingSpinner.js';
+import { LoadingScreen } from '../common/LoadingScreen.js';
 
 export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
@@ -9,12 +9,10 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ childr
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC]">
-        <LoadingSpinner size="lg" />
-        <span className="mt-4 text-xs font-bold text-slate-500 uppercase tracking-widest">
-          Checking authorization...
-        </span>
-      </div>
+      <LoadingScreen
+        message="Verifying Campus Authorization..."
+        subMessage="Validating active session token & institutional access privileges"
+      />
     );
   }
 

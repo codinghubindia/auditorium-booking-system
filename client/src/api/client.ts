@@ -59,6 +59,8 @@ export async function apiClient<T>(
   const contentType = response.headers.get('content-type') || '';
   if (
     contentType.includes('application/vnd.openxmlformats') ||
+    contentType.includes('spreadsheetml') ||
+    contentType.includes('application/octet-stream') ||
     contentType.includes('text/csv')
   ) {
     if (!response.ok) {

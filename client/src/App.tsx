@@ -18,17 +18,18 @@ import { DepartmentsManagementPage } from './pages/admin/DepartmentsManagementPa
 import { UsersManagementPage } from './pages/admin/UsersManagementPage.js';
 import { MasterBookingsPage } from './pages/admin/MasterBookingsPage.js';
 import { ReportsExportPage } from './pages/admin/ReportsExportPage.js';
+import { NotFoundPage } from './pages/NotFoundPage.js';
+import { ForbiddenPage } from './pages/ForbiddenPage.js';
+import { LoadingScreen } from './components/common/LoadingScreen.js';
 
 const RootRedirect: React.FC = () => {
   const { user, isLoading } = useAuth();
   if (isLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC]">
-        <div className="w-10 h-10 border-3 border-[#003087] border-t-transparent rounded-full animate-spin mb-3" />
-        <div className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-          Loading VenueDesk...
-        </div>
-      </div>
+      <LoadingScreen
+        message="Connecting to VenueDesk Platform..."
+        subMessage="Restoring verified session & institutional venue resources"
+      />
     );
   }
   if (!user) return <Navigate to="/login" replace />;
@@ -149,8 +150,13 @@ export const App: React.FC = () => {
                 }
               />
 
-              {/* Default Fallback */}
-              <Route path="*" element={<RootRedirect />} />
+              {/* Critical System Screens */}
+              <Route path="/" element={<RootRedirect />} />
+              <Route path="/403" element={<ForbiddenPage />} />
+              <Route path="/404" element={<NotFoundPage />} />
+
+              {/* Default Fallback for Unmatched Routes */}
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </main>
         </div>

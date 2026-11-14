@@ -31,7 +31,12 @@ export const reportsApi = {
     if (params.venueId) query.set('venueId', params.venueId);
     if (params.status) query.set('status', params.status);
 
-    const blob = await apiClient<Blob>(`/admin/reports/export?${query.toString()}`);
+    const rawBlob = await apiClient<Blob>(`/admin/reports/export?${query.toString()}`);
+    const mimeType =
+      format === 'xlsx'
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : 'text/csv;charset=utf-8;';
+    const blob = new Blob([rawBlob], { type: mimeType });
 
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -40,8 +45,13 @@ export const reportsApi = {
     a.download = `auditorium_report_${dateStr}.${format}`;
     document.body.appendChild(a);
     a.click();
-    window.URL.revokeObjectURL(url);
-    document.body.removeChild(a);
+    // Allow browser download stream to fully read blob before revoking object URL
+    setTimeout(() => {
+      window.URL.revokeObjectURL(url);
+      if (document.body.contains(a)) {
+        document.body.removeChild(a);
+      }
+    }, 2000);
   },
 };
 

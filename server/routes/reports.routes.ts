@@ -274,6 +274,9 @@ router.get('/export', async (req: Request, res: Response, next: NextFunction) =>
         });
       }
 
+      const buffer = await workbook.xlsx.writeBuffer();
+      const fileBuffer = Buffer.from(buffer);
+
       res.setHeader(
         'Content-Type',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -282,9 +285,13 @@ router.get('/export', async (req: Request, res: Response, next: NextFunction) =>
         'Content-Disposition',
         `attachment; filename="auditorium_bookings_${timestampStr}.xlsx"`
       );
+      res.setHeader('Content-Length', fileBuffer.length.toString());
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
 
-      await workbook.xlsx.write(res);
-      res.end();
+      res.status(200).send(fileBuffer);
+      return;
     }
   } catch (err) {
     next(err);
