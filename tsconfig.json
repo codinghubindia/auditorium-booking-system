@@ -13,6 +13,6 @@
     "resolveJsonModule": true
   },
   "include": ["server/**/*"],
-  "exclude": ["node_modules", "dist", "server/scripts"]
+  "exclude": ["node_modules", "dist", "server/scripts", "server/tests"]
 }
 
