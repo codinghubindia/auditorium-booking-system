@@ -26,7 +26,7 @@ export async function cleanDatabase() {
   });
   console.log(`[2/3] Test Audit Logs Cleaned: Deleted ${testAuditDeleteResult.deletedCount} test log(s).`);
 
-  // 3. Prune auditLogs to keep strictly the last 15
+  // 3. Prune auditLogs to keep strictly the last 30
   const totalAuditCountBefore = await db.collection('auditLogs').countDocuments();
   console.log(`[3/3] Audit Logs Status: Total records before prune: ${totalAuditCountBefore}`);
 

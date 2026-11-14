@@ -10,7 +10,7 @@ export interface AuditEvent {
   details?: Record<string, any>;
 }
 
-export const MAX_AUDIT_LOGS_RETENTION = 15;
+export const MAX_AUDIT_LOGS_RETENTION = 30;
 
 export async function pruneAuditLogs(db: Db): Promise<number> {
   try {
@@ -44,7 +44,7 @@ export async function logAuditEvent(db: Db, event: AuditEvent): Promise<void> {
       createdAt: new Date(),
     });
 
-    // Enforce keeping only the latest 15 audit logs to keep database clean
+    // Enforce keeping only the latest 30 audit logs to keep database clean
     await pruneAuditLogs(db);
   } catch (error) {
     // Non-blocking fault tolerance: log to stderr, never crash primary transactions

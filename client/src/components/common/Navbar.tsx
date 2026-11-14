@@ -30,10 +30,8 @@ export const Navbar: React.FC = () => {
       localStorage.getItem('gat_pwa_installed') === 'true'
     );
   });
-  const [isDismissed, setIsDismissed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return sessionStorage.getItem('gat_pwa_notification_dismissed') === 'true';
-  });
+  // In-memory dismissal only: resets to false on refresh, and hidden when installed
+  const [isDismissed, setIsDismissed] = useState<boolean>(false);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
@@ -60,6 +58,12 @@ export const Navbar: React.FC = () => {
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('gat-pwa-ready', handleCustomPwaReady);
     window.addEventListener('appinstalled', handleAppInstalled);
+
+    try {
+      sessionStorage.removeItem('gat_pwa_notification_dismissed');
+      localStorage.removeItem('gat_pwa_notification_dismissed');
+    } catch {}
+
     return () => {
       mediaQuery.removeEventListener('change', handleDisplayModeChange);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -84,8 +88,13 @@ export const Navbar: React.FC = () => {
   };
 
   const handleDismissNotification = (e: React.MouseEvent) => {
-    e.stopPropagation(); setIsDismissed(true);
-    sessionStorage.setItem('gat_pwa_notification_dismissed', 'true');
+    e.stopPropagation();
+    setIsDismissed(true);
+    // Dismiss only for the current in-memory view; re-appears on page refresh
+    try {
+      sessionStorage.removeItem('gat_pwa_notification_dismissed');
+      localStorage.removeItem('gat_pwa_notification_dismissed');
+    } catch {}
   };
 
   // Live IST clock + date

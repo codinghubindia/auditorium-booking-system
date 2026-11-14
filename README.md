@@ -11,7 +11,7 @@
 - **Frontend:** Progressive Web Application (PWA) built with **React 18**, **TypeScript**, and **Tailwind CSS**, pre-configured for edge deployment on Cloudflare Pages/Vercel or served directly as a full-stack bundle by the Render server.
 - **Design Language:** Senior UI/UX minimalist design system with zero icon clutter, relying on high-contrast institutional typography, GAT brand colors (`#0f2b48` Deep Navy, `#d97706` Academic Gold), status badges, and responsive viewports.
 - **Concurrency Authority:** Atomic database partial unique index on `(venueId, bookingDate, slotId)` with `{ status: "CONFIRMED" }` — eliminating race conditions and double bookings at the database tier.
-- **Audit Hygiene:** Automated record management capping `auditLogs` to strictly the latest 15 operations.
+- **Audit Hygiene:** Automated record management capping `auditLogs` to strictly the latest 30 operations.
 
 ---
 
@@ -50,7 +50,7 @@ audi booking system/
 │   ├── lib/
 │   │   ├── mongodb.ts                # Atlas connection pool singleton
 │   │   ├── session.ts                # JWT / HttpOnly session token manager
-│   │   └── audit.ts                  # Audit logging & 15-record cap pruner
+│   │   └── audit.ts                  # Audit logging & 30-record cap pruner
 │   ├── middleware/
 │   │   ├── auth.ts                   # RBAC guards (SUPER_ADMIN, DEPARTMENT_USER)
 │   │   └── error-handler.ts          # Zod 400 and Mongo E11000 -> 409 conflict mapping
@@ -118,7 +118,7 @@ Open **`http://localhost:5173`** in your browser.
 # Run Vitest integration test suite (15 enterprise tests)
 npm run test:api
 
-# Clean test bookings and verify audit log capping (max 15 records)
+# Clean test bookings and verify audit log capping (max 30 records)
 npm run clean
 ```
 
