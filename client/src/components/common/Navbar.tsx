@@ -238,10 +238,25 @@ export const Navbar: React.FC = () => {
               </div>
 
               <div>
+                <p className="text-[8px] sm:text-[9px] font-black uppercase tracking-[0.25em] text-[#D4A017] font-mono leading-none mb-1 hidden sm:block">
+                  GAT · Venue Desk Platform
+                </p>
                 <div className="flex items-center gap-1.5 sm:gap-2">
-                  <span className="font-black text-[#003087] text-lg sm:text-xl leading-none tracking-tight">
-                    Venue<span className="text-[#D4A017]">Desk</span>
-                  </span>
+                  <div className="flex items-baseline tracking-tight">
+                    <span className="font-black text-[#003087] text-lg sm:text-xl leading-none tracking-tight">
+                      Venue
+                    </span>
+                    <span
+                      className="font-black text-lg sm:text-xl leading-none ml-1 tracking-tight"
+                      style={{
+                        color: 'transparent',
+                        WebkitTextStroke: '1.3px #003087',
+                        letterSpacing: '-0.02em',
+                      }}
+                    >
+                      Desk
+                    </span>
+                  </div>
                   <span className="text-[10px] font-mono font-black px-1.5 sm:px-2 py-0.5 rounded-full bg-[#003087] text-white tracking-widest uppercase">
                     GAT
                   </span>
