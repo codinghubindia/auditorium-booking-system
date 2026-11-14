@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Production Build Output
+dist/
+dev-dist/
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log

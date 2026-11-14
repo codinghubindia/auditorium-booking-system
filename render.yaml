@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: gat-venuedesk
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install && npm run build:all
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: MONGODB_URI
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: ADMIN_INITIAL_USERNAME
+        sync: false
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+    healthCheckPath: /api/health
+

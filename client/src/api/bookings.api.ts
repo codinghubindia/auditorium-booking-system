@@ -1,0 +1,69 @@
+import { apiClient } from './client.js';
+import { Booking } from '../types/index.js';
+
+export interface CreateBookingInput {
+  venueId: string;
+  bookingDate: string;
+  slotId: 'SLOT_1' | 'SLOT_2' | 'SLOT_3' | 'ALL_DAY';
+  branch: string;
+  bookedBy: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  departmentId?: string;
+  purpose: {
+    title: string;
+    description: string;
+  };
+}
+
+export interface BookingsResponse {
+  bookings: Booking[];
+  pagination: {
+    page: number;
+    limit: number;
+    totalCount: number;
+    totalPages: number;
+  };
+}
+
+export const bookingsApi = {
+  createBooking: async (input: CreateBookingInput): Promise<Booking> => {
+    return apiClient<Booking>('/bookings', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  getBookings: async (params: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    venueId?: string;
+    departmentId?: string;
+    from?: string;
+    to?: string;
+  } = {}): Promise<BookingsResponse> => {
+    const query = new URLSearchParams();
+    if (params.page) query.set('page', params.page.toString());
+    if (params.limit) query.set('limit', params.limit.toString());
+    if (params.status) query.set('status', params.status);
+    if (params.venueId) query.set('venueId', params.venueId);
+    if (params.departmentId) query.set('departmentId', params.departmentId);
+    if (params.from) query.set('from', params.from);
+    if (params.to) query.set('to', params.to);
+
+    return apiClient<BookingsResponse>(`/bookings?${query.toString()}`);
+  },
+
+  getBookingById: async (id: string): Promise<Booking> => {
+    return apiClient<Booking>(`/bookings/${id}`);
+  },
+
+  cancelBooking: async (id: string, reason?: string): Promise<{ id: string; status: string }> => {
+    return apiClient<{ id: string; status: string }>(`/bookings/${id}/cancel`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
+    });
+  },
+};
+

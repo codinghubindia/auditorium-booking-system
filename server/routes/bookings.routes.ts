@@ -1,0 +1,550 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
+import { ObjectId, MongoServerError } from 'mongodb';
+import { connectToDatabase } from '../lib/mongodb.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { ROLES, SLOTS } from '../config/constants.js';
+import { logAuditEvent } from '../lib/audit.js';
+
+const router = Router();
+
+const CreateBookingSchema = z.object({
+  venueId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid Venue ID format'),
+  bookingDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be formatted as YYYY-MM-DD')
+    .refine((val) => !isNaN(Date.parse(val)), 'Invalid calendar date'),
+  slotId: z.enum(['SLOT_1', 'SLOT_2', 'SLOT_3', 'ALL_DAY']),
+  branch: z.string().trim().min(2).max(100),
+  bookedBy: z.string().trim().min(2).max(100),
+  contactPhone: z.string().trim().max(25).optional().or(z.literal('')),
+  contactEmail: z.string().trim().email('Invalid email address').optional().or(z.literal('')),
+  departmentId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid Department ID format').optional(),
+  purpose: z.object({
+    title: z.string().trim().min(3).max(150),
+    description: z.string().trim().min(5).max(1000),
+  }),
+});
+
+const CancelBookingSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
+// Helper to generate reference: AUD-20261120-0001
+async function generateBookingReference(db: any, venueCode: string, dateStr: string): Promise<string> {
+  const compactDate = dateStr.replace(/-/g, '');
+  const prefix = `${venueCode}-${compactDate}-`;
+
+  const countToday = await db.collection('bookings').countDocuments({
+    bookingReference: { $regex: `^${prefix}` },
+  });
+
+  const seq = String(countToday + 1).padStart(4, '0');
+  return `${prefix}${seq}`;
+}
+
+// POST /api/bookings (Create booking - Supports Department User & Super Admin, single slot or full day)
+router.post(
+  '/',
+  requireAuth,
+  requireRole([ROLES.DEPARTMENT_USER, ROLES.SUPER_ADMIN]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const validated = CreateBookingSchema.parse(req.body);
+      const { db } = await connectToDatabase();
+
+      // Determine Department ID
+      let departmentId: ObjectId;
+      if (req.user!.role === ROLES.DEPARTMENT_USER) {
+        departmentId = new ObjectId(req.user!.departmentId!);
+      } else {
+        // Super Admin booking: use specified departmentId or match branch or fallback to first active dept
+        if (validated.departmentId) {
+          departmentId = new ObjectId(validated.departmentId);
+        } else {
+          const matchedDept = await db.collection('departments').findOne({ code: validated.branch.toUpperCase() });
+          if (matchedDept) {
+            departmentId = matchedDept._id;
+          } else {
+            const firstDept = await db.collection('departments').findOne({ isActive: true });
+            departmentId = firstDept ? firstDept._id : new ObjectId();
+          }
+        }
+      }
+
+      const venueObjectId = new ObjectId(validated.venueId);
+
+      // Verify venue exists and is active
+      const venue = await db.collection('venues').findOne({ _id: venueObjectId });
+      if (!venue || !venue.isActive) {
+        res.status(400).json({
+          success: false,
+          error: { code: 'VENUE_NOT_ACTIVE', message: 'The requested venue is not active for bookings' },
+        });
+        return;
+      }
+
+      // Check date is not in past
+      const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      if (validated.bookingDate < todayIST) {
+        res.status(400).json({
+          success: false,
+          error: { code: 'PAST_DATE_NOT_ALLOWED', message: 'Bookings cannot be made for past dates' },
+        });
+        return;
+      }
+
+      // ── CASE A: Full Day Booking (ALL_DAY -> SLOT_1, SLOT_2, SLOT_3) ──
+      if (validated.slotId === 'ALL_DAY') {
+        const slotsToBook = ['SLOT_1', 'SLOT_2', 'SLOT_3'];
+
+        // Verify none of the 3 slots are currently confirmed
+        const conflicts = await db.collection('bookings').find({
+          venueId: venueObjectId,
+          bookingDate: validated.bookingDate,
+          slotId: { $in: slotsToBook },
+          status: 'CONFIRMED',
+        }).toArray();
+
+        if (conflicts.length > 0) {
+          const conflictSlots = conflicts
+            .map((c) => SLOTS.find((s) => s.id === c.slotId)?.label || c.slotId)
+            .join(', ');
+          res.status(409).json({
+            success: false,
+            error: {
+              code: 'SLOT_ALREADY_BOOKED',
+              message: `Full-day reservation cannot be confirmed because ${conflicts.length} slot(s) are already booked: ${conflictSlots}. Please select individual available slots or another date.`,
+            },
+          });
+          return;
+        }
+
+        const now = new Date();
+        const createdBookings = [];
+
+        for (const sId of slotsToBook) {
+          const bookingReference = await generateBookingReference(db, venue.code, validated.bookingDate);
+          const doc = {
+            bookingReference,
+            departmentId,
+            venueId: venueObjectId,
+            bookingDate: validated.bookingDate,
+            slotId: sId,
+            branch: validated.branch,
+            bookedBy: validated.bookedBy,
+            contactPhone: validated.contactPhone || '',
+            contactEmail: validated.contactEmail || '',
+            purpose: validated.purpose,
+            status: 'CONFIRMED',
+            createdAt: now,
+            updatedAt: now,
+            cancelledAt: null,
+            cancelledBy: null,
+            cancellationReason: null,
+          };
+          const ins = await db.collection('bookings').insertOne(doc);
+          createdBookings.push({
+            id: ins.insertedId.toString(),
+            bookingReference,
+            slotId: sId,
+            slotLabel: SLOTS.find((s) => s.id === sId)?.label || sId,
+          });
+        }
+
+        await logAuditEvent(db, {
+          actorId: req.user!._id,
+          actorRole: req.user!.role,
+          action: 'BOOKING_CREATED_FULL_DAY',
+          entityType: 'booking',
+          entityId: new ObjectId(createdBookings[0].id),
+          details: {
+            venue: venue.name,
+            date: validated.bookingDate,
+            bookedBy: validated.bookedBy,
+            allSlots: slotsToBook,
+            references: createdBookings.map((b) => b.bookingReference),
+          },
+        });
+
+        res.status(201).json({
+          success: true,
+          message: 'Full day venue reservation confirmed successfully for all operational slots (09:00 AM - 05:00 PM)',
+          data: {
+            id: createdBookings[0].id,
+            bookingReference: createdBookings.map((b) => b.bookingReference).join(', '),
+            status: 'CONFIRMED',
+            venue: { id: venue._id.toString(), name: venue.name, code: venue.code },
+            bookingDate: validated.bookingDate,
+            slotId: 'ALL_DAY',
+            slotLabel: 'Full Day (09:00 AM - 05:00 PM)',
+            bookedBy: validated.bookedBy,
+            contactPhone: validated.contactPhone || '',
+            contactEmail: validated.contactEmail || '',
+            purpose: validated.purpose,
+            createdSlots: createdBookings,
+          },
+        });
+        return;
+      }
+
+      // ── CASE B: Single Slot Booking (SLOT_1, SLOT_2, or SLOT_3) ──
+      const bookingReference = await generateBookingReference(db, venue.code, validated.bookingDate);
+
+      const now = new Date();
+      const newBooking = {
+        bookingReference,
+        departmentId,
+        venueId: venueObjectId,
+        bookingDate: validated.bookingDate,
+        slotId: validated.slotId,
+        branch: validated.branch,
+        bookedBy: validated.bookedBy,
+        contactPhone: validated.contactPhone || '',
+        contactEmail: validated.contactEmail || '',
+        purpose: validated.purpose,
+        status: 'CONFIRMED',
+        createdAt: now,
+        updatedAt: now,
+        cancelledAt: null,
+        cancelledBy: null,
+        cancellationReason: null,
+      };
+
+      try {
+        const result = await db.collection('bookings').insertOne(newBooking);
+
+        await logAuditEvent(db, {
+          actorId: req.user!._id,
+          actorRole: req.user!.role,
+          action: 'BOOKING_CREATED',
+          entityType: 'booking',
+          entityId: result.insertedId,
+          details: {
+            bookingReference,
+            venue: venue.name,
+            date: validated.bookingDate,
+            slotId: validated.slotId,
+            bookedBy: validated.bookedBy,
+          },
+        });
+
+        res.status(201).json({
+          success: true,
+          message: 'Booking confirmed successfully',
+          data: {
+            id: result.insertedId.toString(),
+            bookingReference,
+            status: 'CONFIRMED',
+            venue: { id: venue._id.toString(), name: venue.name, code: venue.code },
+            bookingDate: validated.bookingDate,
+            slotId: validated.slotId,
+            slotLabel: SLOTS.find((s) => s.id === validated.slotId)?.label || validated.slotId,
+            bookedBy: validated.bookedBy,
+            contactPhone: validated.contactPhone || '',
+            contactEmail: validated.contactEmail || '',
+            purpose: validated.purpose,
+          },
+        });
+      } catch (insertError) {
+        // Concurrency Guard: Catch Mongo duplicate key violation on partial index
+        if (insertError instanceof MongoServerError && insertError.code === 11000) {
+          res.status(409).json({
+            success: false,
+            error: {
+              code: 'SLOT_ALREADY_BOOKED',
+              message: 'This time slot is no longer available. Another booking was just confirmed.',
+            },
+          });
+          return;
+        }
+        throw insertError;
+      }
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/bookings (List bookings with cancellation details & contact information)
+router.get('/', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { db } = await connectToDatabase();
+
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
+    const skip = (page - 1) * limit;
+
+    const filter: Record<string, any> = {};
+
+    // Role-based scope
+    if (req.user!.role === ROLES.DEPARTMENT_USER) {
+      filter.departmentId = new ObjectId(req.user!.departmentId!);
+    } else if (req.query.departmentId) {
+      filter.departmentId = new ObjectId(req.query.departmentId as string);
+    }
+
+    if (req.query.venueId) {
+      filter.venueId = new ObjectId(req.query.venueId as string);
+    }
+
+    if (req.query.status) {
+      filter.status = req.query.status;
+    }
+
+    if (req.query.from || req.query.to || req.query.before) {
+      filter.bookingDate = {};
+      if (req.query.from) filter.bookingDate.$gte = req.query.from;
+      if (req.query.to) filter.bookingDate.$lte = req.query.to;
+      if (req.query.before) filter.bookingDate.$lt = req.query.before;
+    }
+
+    const [bookings, totalCount] = await Promise.all([
+      db
+        .collection('bookings')
+        .aggregate([
+          { $match: filter },
+          { $sort: { bookingDate: -1, createdAt: -1 } },
+          { $skip: skip },
+          { $limit: limit },
+          {
+            $lookup: {
+              from: 'venues',
+              localField: 'venueId',
+              foreignField: '_id',
+              as: 'venue',
+            },
+          },
+          {
+            $lookup: {
+              from: 'departments',
+              localField: 'departmentId',
+              foreignField: '_id',
+              as: 'department',
+            },
+          },
+          {
+            $lookup: {
+              from: 'users',
+              localField: 'cancelledBy',
+              foreignField: '_id',
+              as: 'cancelledByUser',
+            },
+          },
+          { $unwind: { path: '$venue', preserveNullAndEmptyArrays: true } },
+          { $unwind: { path: '$department', preserveNullAndEmptyArrays: true } },
+          { $unwind: { path: '$cancelledByUser', preserveNullAndEmptyArrays: true } },
+        ])
+        .toArray(),
+      db.collection('bookings').countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        bookings: bookings.map((b) => ({
+          id: b._id.toString(),
+          bookingReference: b.bookingReference,
+          bookingDate: b.bookingDate,
+          slotId: b.slotId,
+          slotLabel: SLOTS.find((s) => s.id === b.slotId)?.label || b.slotId,
+          branch: b.branch,
+          bookedBy: b.bookedBy,
+          contactPhone: b.contactPhone || '',
+          contactEmail: b.contactEmail || '',
+          purpose: b.purpose,
+          status: b.status,
+          venue: b.venue ? { id: b.venue._id.toString(), name: b.venue.name, code: b.venue.code } : null,
+          department: b.department
+            ? { id: b.department._id.toString(), name: b.department.name, code: b.department.code }
+            : null,
+          createdAt: b.createdAt,
+          cancelledAt: b.cancelledAt,
+          cancellationReason: b.cancellationReason || null,
+          cancelledBy: b.cancelledByUser
+            ? { username: b.cancelledByUser.username, role: b.cancelledByUser.role }
+            : null,
+        })),
+        pagination: {
+          page,
+          limit,
+          totalCount,
+          totalPages: Math.ceil(totalCount / limit),
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/bookings/:id (Get single booking details with full cancellation info)
+router.get('/:id', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const { db } = await connectToDatabase();
+
+    const booking = await db
+      .collection('bookings')
+      .aggregate([
+        { $match: { _id: new ObjectId(id) } },
+        {
+          $lookup: {
+            from: 'venues',
+            localField: 'venueId',
+            foreignField: '_id',
+            as: 'venue',
+          },
+        },
+        {
+          $lookup: {
+            from: 'departments',
+            localField: 'departmentId',
+            foreignField: '_id',
+            as: 'department',
+          },
+        },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'cancelledBy',
+            foreignField: '_id',
+            as: 'cancelledByUser',
+          },
+        },
+        { $unwind: { path: '$venue', preserveNullAndEmptyArrays: true } },
+        { $unwind: { path: '$department', preserveNullAndEmptyArrays: true } },
+        { $unwind: { path: '$cancelledByUser', preserveNullAndEmptyArrays: true } },
+      ])
+      .next();
+
+    if (!booking) {
+      res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Booking not found' } });
+      return;
+    }
+
+    // Authorization check: Dept user can only view their own
+    if (
+      req.user!.role === ROLES.DEPARTMENT_USER &&
+      booking.departmentId.toString() !== req.user!.departmentId
+    ) {
+      res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Access denied' } });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        id: booking._id.toString(),
+        bookingReference: booking.bookingReference,
+        bookingDate: booking.bookingDate,
+        slotId: booking.slotId,
+        slotLabel: SLOTS.find((s) => s.id === booking.slotId)?.label || booking.slotId,
+        branch: booking.branch,
+        bookedBy: booking.bookedBy,
+        contactPhone: booking.contactPhone || '',
+        contactEmail: booking.contactEmail || '',
+        purpose: booking.purpose,
+        status: booking.status,
+        venue: booking.venue
+          ? { id: booking.venue._id.toString(), name: booking.venue.name, code: booking.venue.code }
+          : null,
+        department: booking.department
+          ? { id: booking.department._id.toString(), name: booking.department.name, code: booking.department.code }
+          : null,
+        createdAt: booking.createdAt,
+        cancelledAt: booking.cancelledAt,
+        cancellationReason: booking.cancellationReason || null,
+        cancelledBy: booking.cancelledByUser
+          ? { username: booking.cancelledByUser.username, role: booking.cancelledByUser.role }
+          : null,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PATCH /api/bookings/:id/cancel (Cancel booking with detailed reason)
+router.patch('/:id/cancel', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const { reason } = CancelBookingSchema.parse(req.body);
+    const { db } = await connectToDatabase();
+
+    const booking = await db.collection('bookings').findOne({ _id: new ObjectId(id) });
+    if (!booking) {
+      res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Booking not found' } });
+      return;
+    }
+
+    // Authorization: Super Admin or Owning Department
+    if (
+      req.user!.role === ROLES.DEPARTMENT_USER &&
+      booking.departmentId.toString() !== req.user!.departmentId
+    ) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'You can only cancel your own department bookings' },
+      });
+      return;
+    }
+
+    if (booking.status === 'CANCELLED') {
+      res.status(400).json({
+        success: false,
+        error: { code: 'ALREADY_CANCELLED', message: 'This booking is already cancelled' },
+      });
+      return;
+    }
+
+    const now = new Date();
+    const cancellationReason = reason && reason.trim().length > 0 ? reason.trim() : 'Cancelled by administrator';
+
+    await db.collection('bookings').updateOne(
+      { _id: booking._id },
+      {
+        $set: {
+          status: 'CANCELLED',
+          cancelledAt: now,
+          cancelledBy: req.user!._id,
+          cancellationReason,
+          updatedAt: now,
+        },
+      }
+    );
+
+    await logAuditEvent(db, {
+      actorId: req.user!._id,
+      actorRole: req.user!.role,
+      action: 'BOOKING_CANCELLED',
+      entityType: 'booking',
+      entityId: booking._id,
+      details: {
+        bookingReference: booking.bookingReference,
+        venueId: booking.venueId,
+        date: booking.bookingDate,
+        slotId: booking.slotId,
+        reason: cancellationReason,
+        cancelledByUsername: req.user!.username,
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Booking cancelled successfully. The venue slot has been released and is now available for reassignment.',
+      data: {
+        id: booking._id.toString(),
+        bookingReference: booking.bookingReference,
+        status: 'CANCELLED',
+        cancelledAt: now,
+        cancellationReason,
+        cancelledBy: { username: req.user!.username, role: req.user!.role },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;

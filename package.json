@@ -1,0 +1,47 @@
+{
+  "name": "auditorium-booking-system",
+  "version": "1.0.0",
+  "description": "Centralized college auditorium and venue booking system",
+  "main": "dist/server/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node dist/server/index.js",
+    "dev": "tsx watch server/index.ts",
+    "dev:server": "tsx watch server/index.ts",
+    "seed": "tsx server/scripts/seed.ts",
+    "clean": "tsx server/scripts/clean-database.ts",
+    "init:indexes": "tsx server/scripts/init-indexes.ts",
+    "client:dev": "npm --prefix client run dev",
+    "client:build": "npm --prefix client run build",
+    "test:api": "vitest run --testTimeout=15000",
+    "test:watch": "vitest",
+    "build": "tsc",
+    "build:all": "npm run client:build && tsc"
+  },
+  "dependencies": {
+    "@types/cookie-parser": "^1.4.7",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "csv-stringify": "^6.5.2",
+    "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.1",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^6.10.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.8.7",
+    "@types/supertest": "^6.0.2",
+    "supertest": "^7.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}
+
