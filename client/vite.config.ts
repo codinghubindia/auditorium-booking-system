@@ -32,37 +32,37 @@ export default defineConfig({
         orientation: 'portrait-primary',
         icons: [
           {
-            src: '/pwa-192x192.png',
+            src: '/pwa-192x192.png?v=2',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/pwa-512x512.png',
+            src: '/pwa-512x512.png?v=2',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/pwa-maskable-512x512.png',
+            src: '/pwa-maskable-512x512.png?v=2',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
           },
           {
-            src: '/apple-touch-icon.png',
+            src: '/apple-touch-icon.png?v=2',
             sizes: '180x180',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/favicon.svg',
+            src: '/favicon.svg?v=2',
             sizes: '192x192 512x512',
             type: 'image/svg+xml',
             purpose: 'any',
           },
           {
-            src: '/assets/main-logo.webp',
+            src: '/assets/main-logo.webp?v=2',
             sizes: '592x400',
             type: 'image/webp',
             purpose: 'any',
@@ -72,7 +72,8 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/],
-        globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        cleanupOutdatedCaches: true,
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
