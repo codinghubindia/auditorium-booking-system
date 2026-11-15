@@ -30,8 +30,6 @@ export const Navbar: React.FC = () => {
       localStorage.getItem('gat_pwa_installed') === 'true'
     );
   });
-  // In-memory dismissal only: resets to false on refresh, and hidden when installed
-  const [isDismissed, setIsDismissed] = useState<boolean>(false);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
@@ -85,16 +83,6 @@ export const Navbar: React.FC = () => {
         }
       } catch (err) { console.error('PWA install error:', err); }
     }
-  };
-
-  const handleDismissNotification = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsDismissed(true);
-    // Dismiss only for the current in-memory view; re-appears on page refresh
-    try {
-      sessionStorage.removeItem('gat_pwa_notification_dismissed');
-      localStorage.removeItem('gat_pwa_notification_dismissed');
-    } catch {}
   };
 
   // Live IST clock + date
@@ -206,9 +194,6 @@ export const Navbar: React.FC = () => {
       setPwdMsg({ text: err.message || 'Failed to update password', error: true });
     } finally { setIsUpdatingPwd(false); }
   };
-
-  const hasPromptReady = Boolean(deferredPrompt || (typeof window !== 'undefined' && (window as any)?.__gatPwaPrompt));
-  const showInstallNotification = !isInstalled && !isDismissed && hasPromptReady;
 
   if (!user) return null;
 
@@ -448,9 +433,12 @@ export const Navbar: React.FC = () => {
             </div>
 
             {/* Install banner (mobile) */}
-            {!isInstalled && hasPromptReady && (
+            {!isInstalled && (
               <div
-                onClick={handleDirectInstall}
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('gat-trigger-install'));
+                  setMobileMenuOpen(false);
+                }}
                 className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between cursor-pointer hover:bg-amber-100 transition-colors"
               >
                 <div>
@@ -578,49 +566,6 @@ export const Navbar: React.FC = () => {
           </div>
         </form>
       </Modal>
-
-      {/* ── Floating PWA Install Notification (Never pushes down or overflows the header) ── */}
-      {showInstallNotification && (
-        <aside
-          role="region"
-          aria-label="Install App"
-          className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100vw-2.5rem)] bg-white rounded-2xl p-4 shadow-2xl border border-slate-200 anim-slide-right flex items-start gap-3"
-        >
-          <div className="w-10 h-10 rounded-xl bg-[#003087] flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-            <span className="text-xs font-black text-[#D4A017] font-mono">GAT</span>
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-bold text-[#003087]">GAT VenueDesk App</span>
-              <button
-                onClick={handleDismissNotification}
-                className="text-slate-400 hover:text-slate-700 w-6 h-6 rounded-lg hover:bg-slate-100 flex items-center justify-center text-sm font-bold"
-                title="Dismiss notification"
-                aria-label="Dismiss"
-              >
-                &times;
-              </button>
-            </div>
-            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-              Install as a desktop or mobile application for instant offline-ready campus access.
-            </p>
-            <div className="mt-2.5 flex items-center gap-2">
-              <button
-                onClick={handleDirectInstall}
-                className="px-3.5 py-1.5 rounded-lg bg-[#003087] hover:bg-[#002570] text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all border-b-2 border-[#D4A017]/40 active:scale-95"
-              >
-                Install App
-              </button>
-              <button
-                onClick={handleDismissNotification}
-                className="text-[11px] text-slate-400 hover:text-slate-600 font-medium px-2 py-1"
-              >
-                Not now
-              </button>
-            </div>
-          </div>
-        </aside>
-      )}
     </>
   );
 };

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.js';
 import { Navbar } from './components/common/Navbar.js';
 import { OfflineBanner } from './components/common/OfflineBanner.js';
+import { PwaInstallBanner } from './components/common/PwaInstallBanner.js';
 import { ProtectedRoute } from './components/guards/ProtectedRoute.js';
 import { RoleGuard } from './components/guards/RoleGuard.js';
 
@@ -50,6 +51,7 @@ export const App: React.FC = () => {
           <div className="fixed inset-0 dot-grid pointer-events-none -z-10 opacity-40" />
 
           <OfflineBanner />
+          <PwaInstallBanner />
           <Navbar />
           <main className="flex-1 relative z-10">
             <Routes>

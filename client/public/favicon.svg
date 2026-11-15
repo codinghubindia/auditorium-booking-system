@@ -1,16 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f2b48" />
-      <stop offset="100%" stop-color="#081829" />
+    <linearGradient id="gatNavy" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#003087" />
+      <stop offset="100%" stop-color="#001F5C" />
     </linearGradient>
-    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f59e0b" />
-      <stop offset="100%" stop-color="#d97706" />
+    <linearGradient id="gatGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#D4A017" />
     </linearGradient>
   </defs>
-  <rect width="128" height="128" rx="28" fill="url(#bgGrad)" stroke="#d97706" stroke-width="3" stroke-opacity="0.5"/>
-  <text x="64" y="68" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="42" fill="#ffffff" text-anchor="middle" letter-spacing="2">GAT</text>
-  <rect x="36" y="80" width="56" height="4" rx="2" fill="url(#goldGrad)" />
-  <text x="64" y="98" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="10" fill="#94a3b8" text-anchor="middle" letter-spacing="3">VENUEDESK</text>
+  <!-- Background badge with gold rim -->
+  <rect width="128" height="128" rx="28" fill="url(#gatNavy)" stroke="#D4A017" stroke-width="2.5" stroke-opacity="0.8"/>
+  <!-- Gold top accent bar -->
+  <rect x="24" y="22" width="80" height="3" rx="1.5" fill="url(#gatGold)"/>
+  <!-- Monogram -->
+  <text x="64" y="70" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-weight="900" font-size="38" fill="#ffffff" text-anchor="middle" letter-spacing="2">GAT</text>
+  <!-- Gold divider -->
+  <rect x="34" y="80" width="60" height="3" rx="1.5" fill="url(#gatGold)" />
+  <!-- Subtitle -->
+  <text x="64" y="97" font-family="'JetBrains Mono', monospace, sans-serif" font-weight="800" font-size="9" fill="#D4A017" text-anchor="middle" letter-spacing="3">VENUE DESK</text>
 </svg>
