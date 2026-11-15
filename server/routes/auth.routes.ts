@@ -129,6 +129,7 @@ router.post('/login', async (req: Request, res: Response, next: NextFunction) =>
 // GET /api/auth/me
 router.get('/me', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const { db } = await connectToDatabase();
     const user = await db.collection('users').findOne({ _id: new ObjectId(req.user!.userId) });
 
@@ -168,9 +169,48 @@ router.get('/me', requireAuth, async (req: Request, res: Response, next: NextFun
   }
 });
 
-// POST /api/auth/logout
-router.post('/logout', requireAuth, async (req: Request, res: Response) => {
+// POST /api/auth/logout - Clears all cookie formats and revokes session
+router.post('/logout', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+
+  // Clear cross-origin production cookie (SameSite=None, Secure=true)
+  res.clearCookie(COOKIE_NAME, {
+    path: '/',
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none',
+  });
+
+  // Clear dev / localhost cookie (SameSite=Lax, Secure=false)
+  res.clearCookie(COOKIE_NAME, {
+    path: '/',
+    httpOnly: true,
+    secure: false,
+    sameSite: 'lax',
+  });
+
+  // Clear fallback root path cookie
   res.clearCookie(COOKIE_NAME, { path: '/' });
+
+  // Optional audit logging if session token was present
+  try {
+    let token = req.cookies?.[COOKIE_NAME];
+    if (!token && req.headers.authorization?.startsWith('Bearer ')) {
+      token = req.headers.authorization.split(' ')[1];
+    }
+    if (token) {
+      const payload = verifySessionToken(token);
+      const { db } = await connectToDatabase();
+      await logAuditEvent(db, {
+        actorId: new ObjectId(payload.userId),
+        actorRole: payload.role,
+        action: 'AUTH_LOGOUT',
+        entityType: 'user',
+        entityId: new ObjectId(payload.userId),
+      });
+    }
+  } catch {}
+
   res.status(200).json({
     success: true,
     message: 'Logged out successfully',

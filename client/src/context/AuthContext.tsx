@@ -32,14 +32,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const refreshUser = async () => {
+    // If user explicitly signed out, do not query or restore session
+    const hasSession =
+      localStorage.getItem('abs_logged_in') === 'true' ||
+      Boolean(localStorage.getItem('abs_token'));
+
+    if (!hasSession) {
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const fetchPromise = authApi.getCurrentUser();
       const timeoutPromise = new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error('Auth check timeout')), 5000)
       );
       const data = await Promise.race([fetchPromise, timeoutPromise]);
+      localStorage.setItem('abs_logged_in', 'true');
       setUser(data.user);
     } catch {
+      localStorage.removeItem('abs_logged_in');
+      localStorage.removeItem('abs_token');
       setUser(null);
     } finally {
       setIsLoading(false);
@@ -60,6 +74,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await authApi.logout();
     } finally {
+      localStorage.removeItem('abs_token');
+      localStorage.removeItem('abs_logged_in');
+      sessionStorage.clear();
       setUser(null);
     }
   };

@@ -15,6 +15,7 @@ export const authApi = {
     if (data.token) {
       localStorage.setItem('abs_token', data.token);
     }
+    localStorage.setItem('abs_logged_in', 'true');
     return data;
   },
 
@@ -25,8 +26,12 @@ export const authApi = {
   logout: async (): Promise<void> => {
     try {
       await apiClient('/auth/logout', { method: 'POST' });
+    } catch (err) {
+      console.warn('Backend logout call warning:', err);
     } finally {
       localStorage.removeItem('abs_token');
+      localStorage.removeItem('abs_logged_in');
+      sessionStorage.clear();
     }
   },
 

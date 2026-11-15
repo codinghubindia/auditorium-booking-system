@@ -179,7 +179,11 @@ export const Navbar: React.FC = () => {
     }
   };
 
-  const handleLogout = async () => { await logout(); navigate('/login'); };
+  const handleLogout = async () => {
+    setMobileMenuOpen(false);
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); setPwdMsg(null);
