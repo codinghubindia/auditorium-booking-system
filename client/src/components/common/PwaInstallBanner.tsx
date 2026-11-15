@@ -2,41 +2,39 @@ import React, { useState, useEffect } from 'react';
 
 export const PwaInstallBanner: React.FC = () => {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [isInstalled, setIsInstalled] = useState<boolean>(() => {
+  
+  // Standalone mode is true ONLY when running inside the installed PWA window
+  const [isStandalone, setIsStandalone] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return (
       window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as any).standalone === true ||
-      localStorage.getItem('gat_pwa_installed') === 'true'
+      (window.navigator as any).standalone === true
     );
   });
-  // In-memory dismissal only: resets to false on refresh, and hidden when installed
+
+  // In-memory dismissal only: resets to false on refresh, and hidden when installed/standalone
   const [isDismissed, setIsDismissed] = useState<boolean>(false);
   const [isIos, setIsIos] = useState<boolean>(false);
-  const [isMobile, setIsMobile] = useState<boolean>(false);
   const [showInstructionsModal, setShowInstructionsModal] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Detect mobile device
+    // Detect iOS
     const ua = navigator.userAgent || '';
     const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const mobile = /android|iphone|ipad|ipod|mobile/i.test(ua) || window.innerWidth < 768;
     setIsIos(ios);
-    setIsMobile(mobile);
 
-    // Watch display-mode changes (when user completes installation)
+    // Watch display-mode changes (when user opens or enters standalone mode)
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
     const handleDisplayChange = (e: MediaQueryListEvent) => {
       if (e.matches) {
-        setIsInstalled(true);
-        localStorage.setItem('gat_pwa_installed', 'true');
+        setIsStandalone(true);
       }
     };
     mediaQuery.addEventListener('change', handleDisplayChange);
 
-    // Sync already captured prompt
+    // Sync already captured prompt from window
     const syncPrompt = () => {
       const prompt = (window as any).__gatPwaPrompt;
       if (prompt) setDeferredPrompt(prompt);
@@ -53,10 +51,9 @@ export const PwaInstallBanner: React.FC = () => {
     const handleCustomPwaReady = () => syncPrompt();
 
     const handleAppInstalled = () => {
-      setIsInstalled(true);
+      setIsStandalone(true);
       setDeferredPrompt(null);
       (window as any).__gatPwaPrompt = null;
-      localStorage.setItem('gat_pwa_installed', 'true');
       setShowInstructionsModal(false);
     };
 
@@ -69,10 +66,11 @@ export const PwaInstallBanner: React.FC = () => {
     window.addEventListener('appinstalled', handleAppInstalled);
     window.addEventListener('gat-trigger-install', handleTriggerFromOther);
 
-    // Clear any stale persistent storage dismissal from past sessions
+    // Clean up any stale persistent storage flags that previously blocked visibility
     try {
-      sessionStorage.removeItem('gat_pwa_notification_dismissed');
+      localStorage.removeItem('gat_pwa_installed');
       localStorage.removeItem('gat_pwa_notification_dismissed');
+      sessionStorage.removeItem('gat_pwa_notification_dismissed');
     } catch {}
 
     return () => {
@@ -85,24 +83,46 @@ export const PwaInstallBanner: React.FC = () => {
   }, []);
 
   const handleInstallClick = async () => {
-    const promptEvent = deferredPrompt || (window as any).__gatPwaPrompt;
+    let promptEvent = deferredPrompt || (window as any).__gatPwaPrompt;
+
+    // If promptEvent is not ready yet (e.g. user clicked quickly right after page load),
+    // wait briefly for beforeinstallprompt event before falling back to manual instructions
+    if (!promptEvent && !isIos) {
+      promptEvent = await new Promise((resolve) => {
+        let resolved = false;
+        const handler = () => {
+          if (!resolved) {
+            resolved = true;
+            window.removeEventListener('gat-pwa-ready', handler);
+            resolve((window as any).__gatPwaPrompt || null);
+          }
+        };
+        window.addEventListener('gat-pwa-ready', handler);
+        setTimeout(() => {
+          if (!resolved) {
+            resolved = true;
+            window.removeEventListener('gat-pwa-ready', handler);
+            resolve((window as any).__gatPwaPrompt || null);
+          }
+        }, 800);
+      });
+    }
 
     if (promptEvent) {
       try {
         await promptEvent.prompt();
         const choice = await promptEvent.userChoice;
-        if (choice.outcome === 'accepted') {
-          setIsInstalled(true);
+        if (choice && choice.outcome === 'accepted') {
+          setIsStandalone(true);
           setDeferredPrompt(null);
           (window as any).__gatPwaPrompt = null;
-          localStorage.setItem('gat_pwa_installed', 'true');
         }
       } catch (err) {
         console.error('PWA install prompt error:', err);
         setShowInstructionsModal(true);
       }
     } else {
-      // iOS or browser without beforeinstallprompt support
+      // iOS Safari or browser without beforeinstallprompt support
       setShowInstructionsModal(true);
     }
   };
@@ -114,12 +134,10 @@ export const PwaInstallBanner: React.FC = () => {
   };
 
   // Visibility criteria:
-  // 1. NEVER show if installed
+  // 1. NEVER show if running in standalone installed app
   // 2. NEVER show if dismissed in current page session
-  // 3. On phones/mobile: ALWAYS show if not installed
-  // 4. On desktop: show if beforeinstallprompt is ready
-  const hasPromptReady = Boolean(deferredPrompt || (typeof window !== 'undefined' && (window as any)?.__gatPwaPrompt));
-  const shouldShow = !isInstalled && !isDismissed && (isMobile || hasPromptReady);
+  // 3. Otherwise, ALWAYS show in browser tabs so user can install
+  const shouldShow = !isStandalone && !isDismissed;
 
   if (!shouldShow) return null;
 
@@ -129,14 +147,18 @@ export const PwaInstallBanner: React.FC = () => {
       <aside
         role="region"
         aria-label="Install GAT VenueDesk Application"
-        className="fixed z-50 bottom-3 inset-x-3 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:max-w-sm w-auto bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-2xl border border-slate-200/90 anim-slide-right flex items-start gap-3.5 select-none"
+        className="fixed z-[100] bottom-3 inset-x-3 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:max-w-sm w-auto bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-2xl border border-slate-200/90 anim-slide-right flex items-start gap-3.5 select-none"
         style={{
           marginBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
         {/* Crest monogram badge */}
-        <div className="w-11 h-11 rounded-xl bg-[#003087] flex items-center justify-center shrink-0 shadow-md border border-blue-900/40 mt-0.5">
-          <span className="text-xs font-black text-[#D4A017] font-mono tracking-wider">GAT</span>
+        <div className="w-11 h-11 rounded-xl bg-white flex items-center justify-center shrink-0 shadow-md border border-slate-200 p-1 mt-0.5">
+          <img
+            src="/pwa-gat-192.png"
+            alt="GAT"
+            className="w-full h-full object-contain"
+          />
         </div>
 
         <div className="flex-1 min-w-0">
@@ -158,7 +180,7 @@ export const PwaInstallBanner: React.FC = () => {
           <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 leading-snug">
             {isIos
               ? 'Add to your Home Screen for instant 1-tap campus venue booking.'
-              : 'Install as a mobile app for fast offline-ready venue reservations.'}
+              : 'Install on your device for fast offline-ready venue reservations.'}
           </p>
 
           <div className="mt-3 flex items-center gap-2">
@@ -183,7 +205,7 @@ export const PwaInstallBanner: React.FC = () => {
         </div>
       </aside>
 
-      {/* ── Mobile / iOS Step-by-Step Instructions Modal (Fallback) ── */}
+      {/* ── Mobile / iOS / Desktop Step-by-Step Instructions Modal (Fallback) ── */}
       {showInstructionsModal && (
         <div
           role="dialog"
@@ -201,15 +223,15 @@ export const PwaInstallBanner: React.FC = () => {
             {/* Top gold bar */}
             <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-[#003087] via-[#D4A017] to-[#003087]" />
 
-            <div className="w-12 h-12 rounded-2xl bg-[#003087] text-[#D4A017] flex items-center justify-center mx-auto mb-4 font-mono font-black text-sm shadow-md">
-              GAT
+            <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 p-1.5 flex items-center justify-center mx-auto mb-4 shadow-md">
+              <img src="/pwa-gat-192.png" alt="GAT Crest" className="w-full h-full object-contain" />
             </div>
 
             <h3 className="text-base sm:text-lg font-black text-[#003087] tracking-tight">
               {isIos ? 'Install on iPhone / iPad' : 'Install on Your Device'}
             </h3>
             <p className="text-xs text-slate-500 mt-1 mb-5">
-              Follow these simple steps in your mobile browser:
+              Follow these simple steps in your browser:
             </p>
 
             {isIos ? (
@@ -231,15 +253,15 @@ export const PwaInstallBanner: React.FC = () => {
               <div className="space-y-3 text-left text-xs bg-slate-50 p-4 rounded-2xl border border-slate-200 font-medium">
                 <div className="flex items-start gap-2.5">
                   <span className="w-5 h-5 rounded-full bg-[#003087] text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">1</span>
-                  <span>Tap the browser menu (<strong>⋮</strong>) in the top-right corner.</span>
+                  <span>Tap the browser menu (<strong>⋮</strong> or app install icon in address bar).</span>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <span className="w-5 h-5 rounded-full bg-[#003087] text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">2</span>
-                  <span>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span>
+                  <span>Select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <span className="w-5 h-5 rounded-full bg-[#003087] text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">3</span>
-                  <span>Confirm to install GAT VenueDesk on your home screen.</span>
+                  <span>Confirm to install GAT VenueDesk as a standalone app.</span>
                 </div>
               </div>
             )}
@@ -257,4 +279,3 @@ export const PwaInstallBanner: React.FC = () => {
     </>
   );
 };
-

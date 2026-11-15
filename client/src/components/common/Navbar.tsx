@@ -26,15 +26,18 @@ export const Navbar: React.FC = () => {
     if (typeof window === 'undefined') return false;
     return (
       window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as any).standalone === true ||
-      localStorage.getItem('gat_pwa_installed') === 'true'
+      (window.navigator as any).standalone === true
     );
   });
 
   useEffect(() => {
+    try {
+      localStorage.removeItem('gat_pwa_installed');
+    } catch {}
+
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
     const handleDisplayModeChange = (e: MediaQueryListEvent) => {
-      if (e.matches) { setIsInstalled(true); localStorage.setItem('gat_pwa_installed', 'true'); }
+      if (e.matches) { setIsInstalled(true); }
     };
     mediaQuery.addEventListener('change', handleDisplayModeChange);
 
@@ -49,7 +52,7 @@ export const Navbar: React.FC = () => {
     };
     const handleCustomPwaReady = () => syncPrompt();
     const handleAppInstalled = () => {
-      setIsInstalled(true); localStorage.setItem('gat_pwa_installed', 'true');
+      setIsInstalled(true);
       setDeferredPrompt(null); (window as any).__gatPwaPrompt = null;
     };
 
@@ -79,7 +82,6 @@ export const Navbar: React.FC = () => {
         if (choice.outcome === 'accepted') {
           setIsInstalled(true); setDeferredPrompt(null);
           (window as any).__gatPwaPrompt = null;
-          localStorage.setItem('gat_pwa_installed', 'true');
         }
       } catch (err) { console.error('PWA install error:', err); }
     }
