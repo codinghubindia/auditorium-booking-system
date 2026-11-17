@@ -10,6 +10,21 @@ import { connectToDatabase } from './mongodb.js';
 import { logAuditEvent } from './audit.js';
 
 let transporterInstance: Transporter | null = null;
+let currentPrimaryHost = '';
+let currentFallbackHost = '';
+
+function createOutlookTransporter(host: string, user: string, pass: string): Transporter {
+  return nodemailer.createTransport({
+    host,
+    port: 587,
+    secure: false, // STARTTLS
+    requireTLS: true,
+    auth: { user, pass },
+    tls: {
+      minVersion: 'TLSv1.2',
+    },
+  });
+}
 
 /**
  * Resolves or lazily constructs the Nodemailer Transporter
@@ -35,15 +50,19 @@ export function getMailerTransporter(): Transporter | null {
         auth: { user, pass },
       });
     } else if (service === 'outlook' || service === 'office365') {
-      transporterInstance = nodemailer.createTransport({
-        host: 'smtp.office365.com',
-        port: 587,
-        secure: false, // STARTTLS
-        auth: { user, pass },
-        tls: {
-          ciphers: 'SSLv3',
-        },
-      });
+      const outlookType = (process.env.OUTLOOK_ACCOUNT_TYPE || '').toLowerCase().trim();
+      const isPersonalDomain = /@(outlook|hotmail|live|msn)\./i.test(user);
+
+      // Determine primary and secondary fallback hosts
+      if (outlookType === 'personal' || (!outlookType && isPersonalDomain)) {
+        currentPrimaryHost = 'smtp-mail.outlook.com';
+        currentFallbackHost = 'smtp.office365.com';
+      } else {
+        currentPrimaryHost = 'smtp.office365.com';
+        currentFallbackHost = 'smtp-mail.outlook.com';
+      }
+
+      transporterInstance = createOutlookTransporter(currentPrimaryHost, user, pass);
     } else {
       // Custom SMTP
       const host = process.env.SMTP_HOST || 'smtp.gmail.com';
@@ -108,8 +127,43 @@ export async function sendEmailSafe(
     console.log(`[Mailer] Message sent to ${options.to}: ${info.messageId}`);
     return { success: true, messageId: info.messageId };
   } catch (err: any) {
+    const service = (process.env.EMAIL_SERVICE || 'gmail').toLowerCase().trim();
+
+    // If Outlook primary host failed and a fallback host is available, attempt fallback retry once
+    if ((service === 'outlook' || service === 'office365') && currentFallbackHost) {
+      console.warn(`[Mailer] Primary Outlook host (${currentPrimaryHost}) failed: ${err?.message || err}. Retrying with fallback host (${currentFallbackHost})...`);
+      try {
+        const user = process.env.EMAIL_USER?.trim() || '';
+        const pass = process.env.EMAIL_PASS?.trim() || '';
+        const fallbackTransporter = createOutlookTransporter(currentFallbackHost, user, pass);
+        const fallbackInfo = await fallbackTransporter.sendMail({
+          from,
+          to: options.to,
+          subject: options.subject,
+          html: options.html,
+          text: options.text,
+          attachments: options.attachments,
+        });
+
+        // Swap primary and fallback hosts so subsequent sends immediately use the working host
+        transporterInstance = fallbackTransporter;
+        const tempHost = currentPrimaryHost;
+        currentPrimaryHost = currentFallbackHost;
+        currentFallbackHost = tempHost;
+
+        console.log(`[Mailer] Fallback message successfully sent to ${options.to}: ${fallbackInfo.messageId}`);
+        return { success: true, messageId: fallbackInfo.messageId };
+      } catch (fallbackErr: any) {
+        console.error(`[Mailer] Fallback host (${currentFallbackHost}) also failed:`, fallbackErr?.message || fallbackErr);
+      }
+    }
+
     const errorMsg = err?.message || String(err);
     console.error(`[Mailer] Failed sending email to ${options.to}:`, errorMsg);
+
+    if (errorMsg.includes('535 5.7.139') || errorMsg.includes('SmtpClientAuthentication is disabled')) {
+      console.warn('[Mailer Notice] Microsoft Outlook SMTP AUTH is disabled for this account. Note: Microsoft permanently disabled Basic SMTP Auth on personal Outlook/Hotmail accounts. For personal testing, switch EMAIL_SERVICE=gmail with an App Password, or for enterprise/school accounts, enable "Authenticated SMTP" in Microsoft 365 Admin Center.');
+    }
 
     // Record failure in audit log if db available
     try {
