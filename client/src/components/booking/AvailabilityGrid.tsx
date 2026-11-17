@@ -118,6 +118,22 @@ export const AvailabilityGrid: React.FC<AvailabilityGridProps> = ({
                     <div className="text-xs text-slate-400 font-medium">
                       Institutional Venue &bull; Academic Facility
                     </div>
+                    <div className="pt-0.5">
+                      <button
+                        type="button"
+                        disabled={isPastDate || !Object.values(venue.availability).some((st) => st === 'AVAILABLE')}
+                        onClick={() => {
+                          const firstAvail = (['SLOT_1', 'SLOT_2', 'SLOT_3'] as SlotId[]).find(
+                            (s) => venue.availability[s] === 'AVAILABLE'
+                          );
+                          if (firstAvail && !isPastDate) onSelectSlot(venue, firstAvail);
+                        }}
+                        className="text-[11px] font-bold text-[#003087] hover:text-[#002570] bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-lg disabled:opacity-40 disabled:pointer-events-none transition-colors inline-flex items-center gap-1"
+                      >
+                        <span>+</span>
+                        <span>Book Multiple Slots</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* 3 Slot cards */}

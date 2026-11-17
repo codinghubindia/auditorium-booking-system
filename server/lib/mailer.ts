@@ -5,6 +5,7 @@ import {
   getBookingConfirmationEmail,
   getBookingCancellationEmail,
   getAdminAlertEmail,
+  getAdminCancellationAlertEmail,
 } from './email-templates.js';
 import { connectToDatabase } from './mongodb.js';
 import { logAuditEvent } from './audit.js';
@@ -254,32 +255,54 @@ export function sendBookingCancellationNotification(
   setImmediate(async () => {
     try {
       const recipient = booking.contactEmail?.trim();
-      if (!recipient) return;
 
-      const { subject, html, text } = getBookingCancellationEmail(
-        booking,
-        venue,
-        reason,
-        cancelledByUsername
-      );
-      const icsAttachment = generateIcsCalendarInvite(booking, venue, 'CANCELLED');
+      // 1. Send cancellation with updated calendar invite to organizer if email is provided
+      if (recipient) {
+        const { subject, html, text } = getBookingCancellationEmail(
+          booking,
+          venue,
+          reason,
+          cancelledByUsername
+        );
+        const icsAttachment = generateIcsCalendarInvite(booking, venue, 'CANCELLED');
 
-      await sendEmailSafe(
-        {
-          to: recipient,
-          subject,
-          html,
-          text,
-          attachments: [
-            {
-              filename: icsAttachment.filename,
-              content: icsAttachment.content,
-              contentType: icsAttachment.contentType,
-            },
-          ],
-        },
-        { bookingRef: booking.bookingReference }
-      );
+        await sendEmailSafe(
+          {
+            to: recipient,
+            subject,
+            html,
+            text,
+            attachments: [
+              {
+                filename: icsAttachment.filename,
+                content: icsAttachment.content,
+                contentType: icsAttachment.contentType,
+              },
+            ],
+          },
+          { bookingRef: booking.bookingReference }
+        );
+      }
+
+      // 2. Send cancellation alert to campus admin list
+      const adminAlerts = process.env.ADMIN_ALERT_EMAILS?.trim();
+      if (adminAlerts) {
+        const adminRecipients = adminAlerts.split(',').map((e) => e.trim()).filter(Boolean);
+        if (adminRecipients.length > 0) {
+          const { subject, html, text } = getAdminCancellationAlertEmail(
+            booking,
+            venue,
+            reason,
+            cancelledByUsername
+          );
+          await sendEmailSafe({
+            to: adminRecipients,
+            subject,
+            html,
+            text,
+          });
+        }
+      }
     } catch (err) {
       console.error('[Mailer] Background cancellation dispatch error:', err);
     }

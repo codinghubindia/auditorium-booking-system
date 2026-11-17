@@ -4,11 +4,12 @@ import { Booking } from '../types/index.js';
 export interface CreateBookingInput {
   venueId: string;
   bookingDate: string;
-  slotId: 'SLOT_1' | 'SLOT_2' | 'SLOT_3' | 'ALL_DAY';
+  slotId?: 'SLOT_1' | 'SLOT_2' | 'SLOT_3' | 'ALL_DAY';
+  slotIds?: Array<'SLOT_1' | 'SLOT_2' | 'SLOT_3'>;
   branch: string;
   bookedBy: string;
-  contactPhone?: string;
-  contactEmail?: string;
+  contactPhone: string;
+  contactEmail: string;
   departmentId?: string;
   purpose: {
     title: string;

@@ -12,23 +12,28 @@ import {
 
 const router = Router();
 
-const CreateBookingSchema = z.object({
-  venueId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid Venue ID format'),
-  bookingDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be formatted as YYYY-MM-DD')
-    .refine((val) => !isNaN(Date.parse(val)), 'Invalid calendar date'),
-  slotId: z.enum(['SLOT_1', 'SLOT_2', 'SLOT_3', 'ALL_DAY']),
-  branch: z.string().trim().min(2).max(100),
-  bookedBy: z.string().trim().min(2).max(100),
-  contactPhone: z.string().trim().max(25).optional().or(z.literal('')),
-  contactEmail: z.string().trim().email('Invalid email address').optional().or(z.literal('')),
-  departmentId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid Department ID format').optional(),
-  purpose: z.object({
-    title: z.string().trim().min(3).max(150),
-    description: z.string().trim().min(5).max(1000),
-  }),
-});
+const CreateBookingSchema = z
+  .object({
+    venueId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid Venue ID format'),
+    bookingDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be formatted as YYYY-MM-DD')
+      .refine((val) => !isNaN(Date.parse(val)), 'Invalid calendar date'),
+    slotId: z.enum(['SLOT_1', 'SLOT_2', 'SLOT_3', 'ALL_DAY']).optional(),
+    slotIds: z.array(z.enum(['SLOT_1', 'SLOT_2', 'SLOT_3'])).min(1).optional(),
+    branch: z.string().trim().min(2).max(100),
+    bookedBy: z.string().trim().min(2).max(100),
+    contactPhone: z.string().trim().min(10, 'Valid contact phone number required (min 10 digits)').max(25),
+    contactEmail: z.string().trim().email('Valid official email address is required').min(1, 'Official email is required'),
+    departmentId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid Department ID format').optional(),
+    purpose: z.object({
+      title: z.string().trim().min(3).max(150),
+      description: z.string().trim().min(5).max(1000),
+    }),
+  })
+  .refine((data) => data.slotId || (data.slotIds && data.slotIds.length > 0), {
+    message: 'At least one time slot must be selected (slotId or slotIds)',
+  });
 
 const CancelBookingSchema = z.object({
   reason: z.string().trim().max(500).optional(),
@@ -98,35 +103,134 @@ router.post(
         return;
       }
 
-      // ── CASE A: Full Day Booking (ALL_DAY -> SLOT_1, SLOT_2, SLOT_3) ──
-      if (validated.slotId === 'ALL_DAY') {
-        const slotsToBook = ['SLOT_1', 'SLOT_2', 'SLOT_3'];
+      // ── Resolve Slots to Book (Supports Single Slot, Multiple Slots, or Full Day) ──
+      let slotsToBook: ('SLOT_1' | 'SLOT_2' | 'SLOT_3')[];
+      if (validated.slotIds && validated.slotIds.length > 0) {
+        const unique = Array.from(new Set(validated.slotIds));
+        const order: ('SLOT_1' | 'SLOT_2' | 'SLOT_3')[] = ['SLOT_1', 'SLOT_2', 'SLOT_3'];
+        slotsToBook = unique.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      } else if (validated.slotId === 'ALL_DAY') {
+        slotsToBook = ['SLOT_1', 'SLOT_2', 'SLOT_3'];
+      } else if (validated.slotId) {
+        slotsToBook = [validated.slotId as 'SLOT_1' | 'SLOT_2' | 'SLOT_3'];
+      } else {
+        res.status(400).json({ success: false, error: { code: 'INVALID_SLOT', message: 'No time slot specified' } });
+        return;
+      }
 
-        // Verify none of the 3 slots are currently confirmed
-        const conflicts = await db.collection('bookings').find({
+      // Check conflicts for all requested slots
+      const conflicts = await db.collection('bookings').find({
+        venueId: venueObjectId,
+        bookingDate: validated.bookingDate,
+        slotId: { $in: slotsToBook },
+        status: 'CONFIRMED',
+      }).toArray();
+
+      if (conflicts.length > 0) {
+        const conflictSlots = conflicts
+          .map((c) => SLOTS.find((s) => s.id === c.slotId)?.label || c.slotId)
+          .join(', ');
+        res.status(409).json({
+          success: false,
+          error: {
+            code: 'SLOT_ALREADY_BOOKED',
+            message: `Reservation cannot be confirmed because ${conflicts.length} slot(s) are already booked: ${conflictSlots}. Please select alternative available slots.`,
+            conflictSlots: conflicts.map((c) => c.slotId),
+          },
+        });
+        return;
+      }
+
+      // ── CASE A: Single Slot Booking ──
+      if (slotsToBook.length === 1) {
+        const sId = slotsToBook[0];
+        const bookingReference = await generateBookingReference(db, venue.code, validated.bookingDate);
+        const now = new Date();
+        const newBooking = {
+          bookingReference,
+          departmentId,
           venueId: venueObjectId,
           bookingDate: validated.bookingDate,
-          slotId: { $in: slotsToBook },
+          slotId: sId,
+          branch: validated.branch,
+          bookedBy: validated.bookedBy,
+          contactPhone: validated.contactPhone,
+          contactEmail: validated.contactEmail,
+          purpose: validated.purpose,
           status: 'CONFIRMED',
-        }).toArray();
+          createdAt: now,
+          updatedAt: now,
+          cancelledAt: null,
+          cancelledBy: null,
+          cancellationReason: null,
+        };
 
-        if (conflicts.length > 0) {
-          const conflictSlots = conflicts
-            .map((c) => SLOTS.find((s) => s.id === c.slotId)?.label || c.slotId)
-            .join(', ');
-          res.status(409).json({
-            success: false,
-            error: {
-              code: 'SLOT_ALREADY_BOOKED',
-              message: `Full-day reservation cannot be confirmed because ${conflicts.length} slot(s) are already booked: ${conflictSlots}. Please select individual available slots or another date.`,
+        try {
+          const result = await db.collection('bookings').insertOne(newBooking);
+
+          await logAuditEvent(db, {
+            actorId: req.user!._id,
+            actorRole: req.user!.role,
+            action: 'BOOKING_CREATED',
+            entityType: 'booking',
+            entityId: result.insertedId,
+            details: {
+              bookingReference,
+              venue: venue.name,
+              date: validated.bookingDate,
+              slotId: sId,
+              bookedBy: validated.bookedBy,
+            },
+          });
+
+          // Asynchronous fire-and-forget email dispatch
+          sendBookingConfirmationNotification(
+            {
+              ...validated,
+              slotId: sId,
+              bookingReference,
+            },
+            venue
+          );
+
+          res.status(201).json({
+            success: true,
+            message: 'Booking confirmed successfully',
+            data: {
+              id: result.insertedId.toString(),
+              bookingReference,
+              status: 'CONFIRMED',
+              venue: { id: venue._id.toString(), name: venue.name, code: venue.code },
+              bookingDate: validated.bookingDate,
+              slotId: sId,
+              slotLabel: SLOTS.find((s) => s.id === sId)?.label || sId,
+              bookedBy: validated.bookedBy,
+              contactPhone: validated.contactPhone,
+              contactEmail: validated.contactEmail,
+              purpose: validated.purpose,
             },
           });
           return;
+        } catch (insertError) {
+          if (insertError instanceof MongoServerError && insertError.code === 11000) {
+            res.status(409).json({
+              success: false,
+              error: {
+                code: 'SLOT_ALREADY_BOOKED',
+                message: 'This time slot is no longer available. Another booking was just confirmed.',
+              },
+            });
+            return;
+          }
+          throw insertError;
         }
+      }
 
-        const now = new Date();
-        const createdBookings = [];
+      // ── CASE B: Multiple Slots / Full Day Booking ──
+      const now = new Date();
+      const createdBookings = [];
 
+      try {
         for (const sId of slotsToBook) {
           const bookingReference = await generateBookingReference(db, venue.code, validated.bookingDate);
           const doc = {
@@ -137,8 +241,8 @@ router.post(
             slotId: sId,
             branch: validated.branch,
             bookedBy: validated.bookedBy,
-            contactPhone: validated.contactPhone || '',
-            contactEmail: validated.contactEmail || '',
+            contactPhone: validated.contactPhone,
+            contactEmail: validated.contactEmail,
             purpose: validated.purpose,
             status: 'CONFIRMED',
             createdAt: now,
@@ -155,134 +259,75 @@ router.post(
             slotLabel: SLOTS.find((s) => s.id === sId)?.label || sId,
           });
         }
-
-        await logAuditEvent(db, {
-          actorId: req.user!._id,
-          actorRole: req.user!.role,
-          action: 'BOOKING_CREATED_FULL_DAY',
-          entityType: 'booking',
-          entityId: new ObjectId(createdBookings[0].id),
-          details: {
-            venue: venue.name,
-            date: validated.bookingDate,
-            bookedBy: validated.bookedBy,
-            allSlots: slotsToBook,
-            references: createdBookings.map((b) => b.bookingReference),
-          },
-        });
-
-        // Asynchronous fire-and-forget email dispatch
-        sendBookingConfirmationNotification(
-          {
-            ...validated,
-            slotId: 'ALL_DAY',
-            bookingReference: createdBookings.map((b) => b.bookingReference).join(', '),
-          },
-          venue
-        );
-
-        res.status(201).json({
-          success: true,
-          message: 'Full day venue reservation confirmed successfully for all operational slots (09:00 AM - 05:00 PM)',
-          data: {
-            id: createdBookings[0].id,
-            bookingReference: createdBookings.map((b) => b.bookingReference).join(', '),
-            status: 'CONFIRMED',
-            venue: { id: venue._id.toString(), name: venue.name, code: venue.code },
-            bookingDate: validated.bookingDate,
-            slotId: 'ALL_DAY',
-            slotLabel: 'Full Day (09:00 AM - 05:00 PM)',
-            bookedBy: validated.bookedBy,
-            contactPhone: validated.contactPhone || '',
-            contactEmail: validated.contactEmail || '',
-            purpose: validated.purpose,
-            createdSlots: createdBookings,
-          },
-        });
-        return;
-      }
-
-      // ── CASE B: Single Slot Booking (SLOT_1, SLOT_2, or SLOT_3) ──
-      const bookingReference = await generateBookingReference(db, venue.code, validated.bookingDate);
-
-      const now = new Date();
-      const newBooking = {
-        bookingReference,
-        departmentId,
-        venueId: venueObjectId,
-        bookingDate: validated.bookingDate,
-        slotId: validated.slotId,
-        branch: validated.branch,
-        bookedBy: validated.bookedBy,
-        contactPhone: validated.contactPhone || '',
-        contactEmail: validated.contactEmail || '',
-        purpose: validated.purpose,
-        status: 'CONFIRMED',
-        createdAt: now,
-        updatedAt: now,
-        cancelledAt: null,
-        cancelledBy: null,
-        cancellationReason: null,
-      };
-
-      try {
-        const result = await db.collection('bookings').insertOne(newBooking);
-
-        await logAuditEvent(db, {
-          actorId: req.user!._id,
-          actorRole: req.user!.role,
-          action: 'BOOKING_CREATED',
-          entityType: 'booking',
-          entityId: result.insertedId,
-          details: {
-            bookingReference,
-            venue: venue.name,
-            date: validated.bookingDate,
-            slotId: validated.slotId,
-            bookedBy: validated.bookedBy,
-          },
-        });
-
-        // Asynchronous fire-and-forget email dispatch
-        sendBookingConfirmationNotification(
-          {
-            ...validated,
-            bookingReference,
-          },
-          venue
-        );
-
-        res.status(201).json({
-          success: true,
-          message: 'Booking confirmed successfully',
-          data: {
-            id: result.insertedId.toString(),
-            bookingReference,
-            status: 'CONFIRMED',
-            venue: { id: venue._id.toString(), name: venue.name, code: venue.code },
-            bookingDate: validated.bookingDate,
-            slotId: validated.slotId,
-            slotLabel: SLOTS.find((s) => s.id === validated.slotId)?.label || validated.slotId,
-            bookedBy: validated.bookedBy,
-            contactPhone: validated.contactPhone || '',
-            contactEmail: validated.contactEmail || '',
-            purpose: validated.purpose,
-          },
-        });
       } catch (insertError) {
-        // Concurrency Guard: Catch Mongo duplicate key violation on partial index
         if (insertError instanceof MongoServerError && insertError.code === 11000) {
           res.status(409).json({
             success: false,
             error: {
               code: 'SLOT_ALREADY_BOOKED',
-              message: 'This time slot is no longer available. Another booking was just confirmed.',
+              message: 'One of the requested time slots was just reserved by another department. Please adjust your selection.',
             },
           });
           return;
         }
         throw insertError;
       }
+
+      const isAllDay = slotsToBook.length === 3;
+      const combinedReferences = createdBookings.map((b) => b.bookingReference).join(', ');
+      const combinedSlotLabel = isAllDay
+        ? 'Full Operational Day (09:00 AM - 05:00 PM)'
+        : createdBookings.map((b) => b.slotLabel).join(' + ');
+
+      await logAuditEvent(db, {
+        actorId: req.user!._id,
+        actorRole: req.user!.role,
+        action: isAllDay ? 'BOOKING_CREATED_FULL_DAY' : 'BOOKING_CREATED_MULTIPLE',
+        entityType: 'booking',
+        entityId: new ObjectId(createdBookings[0].id),
+        details: {
+          venue: venue.name,
+          date: validated.bookingDate,
+          bookedBy: validated.bookedBy,
+          allSlots: slotsToBook,
+          references: createdBookings.map((b) => b.bookingReference),
+        },
+      });
+
+      // Asynchronous fire-and-forget email dispatch
+      sendBookingConfirmationNotification(
+        {
+          ...validated,
+          slotId: isAllDay ? 'ALL_DAY' : slotsToBook[0],
+          slotIds: slotsToBook,
+          bookingReference: combinedReferences,
+          slotLabel: combinedSlotLabel,
+        },
+        venue
+      );
+
+      res.status(201).json({
+        success: true,
+        message: isAllDay
+          ? 'Full day venue reservation confirmed successfully for all operational slots (09:00 AM - 05:00 PM)'
+          : `Multi-slot reservation confirmed successfully (${slotsToBook.length} slots reserved)`,
+        data: {
+          id: createdBookings[0].id,
+          bookingReference: combinedReferences,
+          status: 'CONFIRMED',
+          venue: { id: venue._id.toString(), name: venue.name, code: venue.code },
+          bookingDate: validated.bookingDate,
+          slotId: isAllDay ? 'ALL_DAY' : slotsToBook[0],
+          slotIds: slotsToBook,
+          slotLabel: combinedSlotLabel,
+          bookedBy: validated.bookedBy,
+          contactPhone: validated.contactPhone,
+          contactEmail: validated.contactEmail,
+          purpose: validated.purpose,
+          createdSlots: createdBookings,
+        },
+      });
+      return;
     } catch (err) {
       next(err);
     }

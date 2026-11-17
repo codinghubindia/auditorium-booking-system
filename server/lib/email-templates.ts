@@ -4,6 +4,7 @@ interface BookingEmailData {
   bookingReference: string;
   bookingDate: string;
   slotId: string;
+  slotIds?: string[];
   bookedBy: string;
   branch: string;
   contactPhone?: string;
@@ -21,12 +22,25 @@ interface VenueEmailData {
   capacity?: number;
 }
 
-function getSlotLabel(slotId: string): string {
+function getSlotLabel(slotId: string, slotIds?: string[]): string {
+  if (slotIds && slotIds.length > 0) {
+    if (slotIds.length === 3) {
+      return 'Full Operational Day (09:00 AM - 05:00 PM)';
+    }
+    return slotIds
+      .map((s) => {
+        const slot = SLOTS.find((item) => item.id === s);
+        const slotNum = s.replace('SLOT_', 'Slot ');
+        return slot ? `${slotNum} (${slot.label})` : s;
+      })
+      .join(' + ');
+  }
   if (slotId === 'ALL_DAY') {
-    return 'Full Day (09:00 AM - 05:00 PM)';
+    return 'Full Operational Day (09:00 AM - 05:00 PM)';
   }
   const slot = SLOTS.find((s) => s.id === slotId);
-  return slot ? slot.label : slotId;
+  const slotNum = slotId.replace('SLOT_', 'Slot ');
+  return slot ? `${slotNum} (${slot.label})` : slotId;
 }
 
 function getHeaderHtml(title: string, subtitle: string): string {
@@ -70,7 +84,7 @@ export function getBookingConfirmationEmail(booking: BookingEmailData, venue: Ve
   html: string;
   text: string;
 } {
-  const slotText = getSlotLabel(booking.slotId);
+  const slotText = getSlotLabel(booking.slotId, booking.slotIds);
   const subject = `[Confirmed] Venue Reservation: ${venue.name} (${booking.bookingReference})`;
 
   const html = `
@@ -174,7 +188,7 @@ export function getBookingCancellationEmail(
   reason: string,
   cancelledByUsername?: string
 ): { subject: string; html: string; text: string } {
-  const slotText = getSlotLabel(booking.slotId);
+  const slotText = getSlotLabel(booking.slotId, booking.slotIds);
   const subject = `[Cancelled] Venue Reservation Released: ${venue.name} (${booking.bookingReference})`;
 
   const html = `
@@ -266,7 +280,7 @@ export function getAdminAlertEmail(booking: BookingEmailData, venue: VenueEmailD
   html: string;
   text: string;
 } {
-  const slotText = getSlotLabel(booking.slotId);
+  const slotText = getSlotLabel(booking.slotId, booking.slotIds);
   const subject = `[Admin Alert] New Reservation: ${venue.name} by ${booking.branch} (${booking.bookingReference})`;
 
   const html = `
@@ -337,6 +351,100 @@ Date: ${booking.bookingDate} (${slotText})
 Department: ${booking.branch}
 Booked By: ${booking.bookedBy} (${booking.contactEmail || 'N/A'})
 Event Title: ${booking.purpose.title}
+Global Academy of Technology, Bengaluru
+  `.trim();
+
+  return { subject, html, text };
+}
+
+/**
+ * 4. Administrative Cancellation Alert Email (Sent to campus admins on cancellations)
+ */
+export function getAdminCancellationAlertEmail(
+  booking: BookingEmailData,
+  venue: VenueEmailData,
+  reason: string,
+  cancelledBy?: string
+): { subject: string; html: string; text: string } {
+  const slotText = getSlotLabel(booking.slotId, booking.slotIds);
+  const subject = `[Admin Alert] Reservation Cancelled: ${venue.name} (${booking.bookingReference})`;
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>${subject}</title>
+</head>
+<body style="margin: 0; padding: 20px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #e2e8f0;">
+    ${getHeaderHtml('Campus Venue Cancellation Alert', 'Administrator Activity Notification')}
+
+    <div style="padding: 28px 24px;">
+      <div style="display: inline-block; background-color: #fee2e2; color: #991b1b; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;">
+        Reservation Cancelled
+      </div>
+      <h2 style="color: #991b1b; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;">
+        Venue Slot Released
+      </h2>
+      <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 20px 0;">
+        A venue reservation on GAT VenueDesk has been cancelled and the slot is now open for reassignment:
+      </p>
+
+      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin-bottom: 24px;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; width: 140px; font-weight: 600;">Reference Code:</td>
+            <td style="padding: 6px 0; color: #003087; font-weight: 800; font-family: monospace;">${booking.bookingReference}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Facility:</td>
+            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Date:</td>
+            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${booking.bookingDate}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Slot:</td>
+            <td style="padding: 6px 0; color: #0f172a;">${slotText}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Department:</td>
+            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">${booking.branch}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Organizer:</td>
+            <td style="padding: 6px 0; color: #0f172a;">${booking.bookedBy} (${booking.contactEmail || 'No email'})</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Cancelled By:</td>
+            <td style="padding: 6px 0; color: #991b1b; font-weight: 700;">${cancelledBy || 'Administrator'}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Cancellation Reason:</td>
+            <td style="padding: 6px 0; color: #0f172a;">${reason}</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    ${getFooterHtml()}
+  </div>
+</body>
+</html>
+  `.trim();
+
+  const text = `
+GAT VenueDesk — Admin Alert: Reservation Cancelled
+=================================================
+Ref: ${booking.bookingReference}
+Venue: ${venue.name}
+Date: ${booking.bookingDate} (${slotText})
+Department: ${booking.branch}
+Booked By: ${booking.bookedBy} (${booking.contactEmail || 'N/A'})
+Cancelled By: ${cancelledBy || 'Administrator'}
+Cancellation Reason: ${reason}
 Global Academy of Technology, Bengaluru
   `.trim();
 

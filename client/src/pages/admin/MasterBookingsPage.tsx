@@ -40,7 +40,7 @@ export const MasterBookingsPage: React.FC = () => {
 
   const [bookVenueId, setBookVenueId] = useState('');
   const [bookDate, setBookDate] = useState(getTodayIST());
-  const [bookSlotId, setBookSlotId] = useState<SlotId | 'ALL_DAY'>('ALL_DAY');
+  const [selectedAdminSlots, setSelectedAdminSlots] = useState<SlotId[]>(['SLOT_1', 'SLOT_2', 'SLOT_3']);
   const [bookDeptId, setBookDeptId] = useState('');
   const [bookBranch, setBookBranch] = useState('');
   const [bookFaculty, setBookFaculty] = useState('');
@@ -99,7 +99,7 @@ export const MasterBookingsPage: React.FC = () => {
     setReassignSource(null);
     setBookVenueId(venues[0]?.id || '');
     setBookDate(getTodayIST());
-    setBookSlotId('ALL_DAY');
+    setSelectedAdminSlots(['SLOT_1', 'SLOT_2', 'SLOT_3']);
     setBookDeptId(departments[0]?.id || '');
     setBookBranch(departments[0]?.code || 'CENTRAL');
     setBookFaculty('');
@@ -117,7 +117,7 @@ export const MasterBookingsPage: React.FC = () => {
     setReassignSource(cancelledBooking);
     setBookVenueId(cancelledBooking.venue?.id || '');
     setBookDate(cancelledBooking.bookingDate);
-    setBookSlotId(cancelledBooking.slotId);
+    setSelectedAdminSlots([cancelledBooking.slotId]);
     setBookDeptId(cancelledBooking.department?.id || departments[0]?.id || '');
     setBookBranch(cancelledBooking.department?.code || cancelledBooking.branch || 'CENTRAL');
     setBookFaculty('');
@@ -132,19 +132,30 @@ export const MasterBookingsPage: React.FC = () => {
 
   const handleAdminBookSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!bookEmail.trim() || !bookEmail.includes('@')) {
+      setBookError('Valid official email address is required to dispatch confirmation notifications and calendar invites.');
+      return;
+    }
+    if (selectedAdminSlots.length === 0) {
+      setBookError('Please select at least one time slot to reserve.');
+      return;
+    }
+
     setBookError(null);
     setIsBookingSubmitting(true);
 
     try {
+      const isAllDay = selectedAdminSlots.length === 3;
       const payload = {
         venueId: bookVenueId,
         bookingDate: bookDate,
-        slotId: bookSlotId,
+        slotId: isAllDay ? 'ALL_DAY' : selectedAdminSlots[0],
+        slotIds: selectedAdminSlots,
         departmentId: bookDeptId || undefined,
         branch: bookBranch.trim() || 'CENTRAL',
         bookedBy: bookFaculty.trim(),
         contactPhone: bookPhone.trim(),
-        contactEmail: bookEmail.trim() || undefined,
+        contactEmail: bookEmail.trim(),
         purpose: {
           title: bookTitle.trim(),
           description: bookDescription.trim(),
@@ -156,7 +167,7 @@ export const MasterBookingsPage: React.FC = () => {
       setSuccessToast(
         isReassigning
           ? `Slot successfully reassigned to ${bookFaculty} (${result.bookingReference})`
-          : bookSlotId === 'ALL_DAY'
+          : isAllDay
           ? `Full-day reservation confirmed across all operational slots (${result.bookingReference})`
           : `Reservation confirmed successfully (${result.bookingReference})`
       );
@@ -622,42 +633,78 @@ export const MasterBookingsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Slot Selection: Full Day or Individual Slots (Responsive 1/2/4 Grid) */}
+          {/* Slot Selection: Full Day or Multiple/Individual Slots */}
           <div>
-            <label className="block text-xs font-black text-slate-600 uppercase tracking-widest mb-1.5 font-mono">
-              Reservation Window <span className="text-rose-500">*</span>
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-black text-slate-600 uppercase tracking-widest font-mono">
+                Reservation Window(s) <span className="text-rose-500">*</span>
+              </label>
+              <span className="text-[10px] font-mono text-[#003087] font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                {selectedAdminSlots.length} slot{selectedAdminSlots.length > 1 ? 's' : ''} selected
+              </span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              <button
+                type="button"
+                disabled={isReassigning}
+                onClick={() => setSelectedAdminSlots(['SLOT_1', 'SLOT_2', 'SLOT_3'])}
+                className={`p-2.5 rounded-xl border text-left transition-all ${
+                  selectedAdminSlots.length === 3
+                    ? 'bg-[#003087] text-white border-[#003087] shadow-sm'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-[#003087]/30 disabled:opacity-40'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold">Full Day</span>
+                  <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${selectedAdminSlots.length === 3 ? 'bg-[#D4A017] text-slate-900 font-black' : 'bg-amber-100 text-amber-800 font-bold'}`}>
+                    All 3 Slots
+                  </span>
+                </div>
+                <div className={`text-[10px] mt-0.5 leading-snug ${selectedAdminSlots.length === 3 ? 'text-blue-100' : 'text-slate-400'}`}>
+                  09:00 AM - 05:00 PM
+                </div>
+              </button>
+
               {[
-                { id: 'ALL_DAY', label: 'Full Day', time: '09:00 AM - 05:00 PM (All 3 Slots)', highlight: true },
-                { id: 'SLOT_1', label: 'Slot 1', time: '09:00 AM - 11:00 AM' },
-                { id: 'SLOT_2', label: 'Slot 2', time: '11:00 AM - 01:00 PM' },
-                { id: 'SLOT_3', label: 'Slot 3', time: '01:00 PM - 05:00 PM' },
-              ].map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  disabled={isReassigning && bookSlotId !== s.id}
-                  onClick={() => setBookSlotId(s.id as any)}
-                  className={`p-2.5 rounded-xl border text-left transition-all ${
-                    bookSlotId === s.id
-                      ? 'bg-[#003087] text-white border-[#003087] shadow-sm'
-                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-[#003087]/30 disabled:opacity-40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold">{s.label}</span>
-                    {s.highlight && (
-                      <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${bookSlotId === s.id ? 'bg-[#D4A017] text-slate-900 font-black' : 'bg-amber-100 text-amber-800 font-bold'}`}>
-                        All Day
+                { id: 'SLOT_1' as SlotId, label: 'Slot 1', time: '09:00 AM - 11:00 AM' },
+                { id: 'SLOT_2' as SlotId, label: 'Slot 2', time: '11:00 AM - 01:00 PM' },
+                { id: 'SLOT_3' as SlotId, label: 'Slot 3', time: '01:00 PM - 05:00 PM' },
+              ].map((s) => {
+                const isSelected = selectedAdminSlots.includes(s.id);
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    disabled={isReassigning}
+                    onClick={() => {
+                      setSelectedAdminSlots((prev) => {
+                        if (prev.includes(s.id)) {
+                          if (prev.length === 1) return prev;
+                          return prev.filter((id) => id !== s.id);
+                        } else {
+                          const order: SlotId[] = ['SLOT_1', 'SLOT_2', 'SLOT_3'];
+                          return [...prev, s.id].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+                        }
+                      });
+                    }}
+                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                      isSelected
+                        ? 'bg-[#003087] text-white border-[#003087] shadow-sm'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-[#003087]/30 disabled:opacity-40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold">{s.label}</span>
+                      <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-bold ${isSelected ? 'bg-[#D4A017] text-slate-900' : 'bg-slate-200 text-slate-600'}`}>
+                        {isSelected ? '✓ Selected' : 'Add Slot'}
                       </span>
-                    )}
-                  </div>
-                  <div className={`text-[10px] mt-0.5 leading-snug ${bookSlotId === s.id ? 'text-blue-100' : 'text-slate-400'}`}>
-                    {s.time}
-                  </div>
-                </button>
-              ))}
+                    </div>
+                    <div className={`text-[10px] mt-0.5 leading-snug ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
+                      {s.time}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -740,13 +787,14 @@ export const MasterBookingsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Email (Optional) */}
+          {/* Official Email (Mandatory) */}
           <div>
             <label className="block text-xs font-black text-slate-600 uppercase tracking-widest mb-1 font-mono">
-              Official Email <span className="text-slate-400 font-normal lowercase">(optional)</span>
+              Official Email <span className="text-rose-500">*</span>
             </label>
             <input
               type="email"
+              required
               value={bookEmail}
               onChange={(e) => setBookEmail(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border-2 border-slate-200 text-slate-800 text-xs focus:outline-none focus:border-[#003087]"
@@ -799,15 +847,17 @@ export const MasterBookingsPage: React.FC = () => {
             </button>
             <button
               type="submit"
-              disabled={isBookingSubmitting}
+              disabled={isBookingSubmitting || selectedAdminSlots.length === 0}
               className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-[#003087] hover:bg-[#002570] border-b-2 border-[#D4A017]/50 disabled:opacity-50 transition-all shadow-md active:scale-95 text-center"
             >
               {isBookingSubmitting
                 ? 'Confirming...'
                 : isReassigning
                 ? 'Confirm Reassignment'
-                : bookSlotId === 'ALL_DAY'
+                : selectedAdminSlots.length === 3
                 ? 'Confirm Full Day Reservation'
+                : selectedAdminSlots.length > 1
+                ? `Confirm & Reserve ${selectedAdminSlots.length} Slots`
                 : 'Confirm Reservation'}
             </button>
           </div>

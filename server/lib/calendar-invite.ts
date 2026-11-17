@@ -4,6 +4,7 @@ interface CalendarEventBooking {
   bookingReference: string;
   bookingDate: string; // YYYY-MM-DD
   slotId: string;
+  slotIds?: string[];
   bookedBy: string;
   branch: string;
   purpose: {
@@ -31,8 +32,18 @@ export function generateIcsCalendarInvite(
   let endMinute = 0;
   let slotLabel = 'Full Operational Day (09:00 AM - 05:00 PM)';
 
-  if (booking.slotId !== 'ALL_DAY') {
-    const slotDef = SLOTS.find((s) => s.id === booking.slotId);
+  const activeSlotIds = booking.slotIds && booking.slotIds.length > 0
+    ? booking.slotIds
+    : (booking.slotId === 'ALL_DAY' ? ['SLOT_1', 'SLOT_2', 'SLOT_3'] : [booking.slotId]);
+
+  if (activeSlotIds.length === 3) {
+    slotLabel = 'Full Operational Day (09:00 AM - 05:00 PM)';
+    startHour = 9;
+    startMinute = 0;
+    endHour = 17;
+    endMinute = 0;
+  } else if (activeSlotIds.length === 1 && activeSlotIds[0] !== 'ALL_DAY') {
+    const slotDef = SLOTS.find((s) => s.id === activeSlotIds[0]);
     if (slotDef) {
       slotLabel = slotDef.label;
       const [sh, sm] = slotDef.startTime.split(':').map(Number);
@@ -41,6 +52,36 @@ export function generateIcsCalendarInvite(
       startMinute = sm;
       endHour = eh;
       endMinute = em;
+    }
+  } else if (activeSlotIds.length > 1) {
+    const defs = activeSlotIds
+      .map((id) => SLOTS.find((s) => s.id === id))
+      .filter(Boolean) as (typeof SLOTS)[number][];
+
+    if (defs.length > 0) {
+      slotLabel = defs
+        .map((d) => {
+          const slotNum = d.id.replace('SLOT_', 'Slot ');
+          return `${slotNum} (${d.label})`;
+        })
+        .join(' + ');
+
+      let minStartMinutes = 24 * 60;
+      let maxEndMinutes = 0;
+
+      for (const d of defs) {
+        const [sh, sm] = d.startTime.split(':').map(Number);
+        const [eh, em] = d.endTime.split(':').map(Number);
+        const startTotal = sh * 60 + sm;
+        const endTotal = eh * 60 + em;
+        if (startTotal < minStartMinutes) minStartMinutes = startTotal;
+        if (endTotal > maxEndMinutes) maxEndMinutes = endTotal;
+      }
+
+      startHour = Math.floor(minStartMinutes / 60);
+      startMinute = minStartMinutes % 60;
+      endHour = Math.floor(maxEndMinutes / 60);
+      endMinute = maxEndMinutes % 60;
     }
   }
 
