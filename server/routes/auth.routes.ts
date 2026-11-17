@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { ObjectId } from 'mongodb';
 import { connectToDatabase } from '../lib/mongodb.js';
-import { signSessionToken, getSessionCookieOptions, COOKIE_NAME } from '../lib/session.js';
+import { signSessionToken, verifySessionToken, getSessionCookieOptions, COOKIE_NAME } from '../lib/session.js';
 import { requireAuth } from '../middleware/auth.js';
 import { logAuditEvent } from '../lib/audit.js';
 import { ROLES } from '../config/constants.js';

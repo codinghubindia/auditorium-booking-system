@@ -5,6 +5,10 @@ import { connectToDatabase } from '../lib/mongodb.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { ROLES, SLOTS } from '../config/constants.js';
 import { logAuditEvent } from '../lib/audit.js';
+import {
+  sendBookingConfirmationNotification,
+  sendBookingCancellationNotification,
+} from '../lib/mailer.js';
 
 const router = Router();
 
@@ -167,6 +171,16 @@ router.post(
           },
         });
 
+        // Asynchronous fire-and-forget email dispatch
+        sendBookingConfirmationNotification(
+          {
+            ...validated,
+            slotId: 'ALL_DAY',
+            bookingReference: createdBookings.map((b) => b.bookingReference).join(', '),
+          },
+          venue
+        );
+
         res.status(201).json({
           success: true,
           message: 'Full day venue reservation confirmed successfully for all operational slots (09:00 AM - 05:00 PM)',
@@ -228,6 +242,15 @@ router.post(
             bookedBy: validated.bookedBy,
           },
         });
+
+        // Asynchronous fire-and-forget email dispatch
+        sendBookingConfirmationNotification(
+          {
+            ...validated,
+            bookingReference,
+          },
+          venue
+        );
 
         res.status(201).json({
           success: true,
@@ -513,6 +536,19 @@ router.patch('/:id/cancel', requireAuth, async (req: Request, res: Response, nex
         },
       }
     );
+
+    // Asynchronous fire-and-forget cancellation email dispatch
+    (async () => {
+      try {
+        const venue = await db.collection('venues').findOne({ _id: booking.venueId });
+        sendBookingCancellationNotification(
+          booking,
+          venue || { name: 'Institutional Venue' },
+          cancellationReason,
+          req.user?.username
+        );
+      } catch {}
+    })();
 
     await logAuditEvent(db, {
       actorId: req.user!._id,
