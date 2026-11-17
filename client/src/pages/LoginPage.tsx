@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.js';
 import { ParticleGlobe } from '../components/common/ParticleGlobe/index.js';
+import { Footer } from '../components/common/Footer.js';
 
 /* ─── Animated Canvas Orb & Node Constellation Mesh ─── */
 const AnimatedOrb: React.FC = () => {
@@ -466,19 +467,9 @@ export const LoginPage: React.FC = () => {
       </main>
 
       {/* ══════════════════════════════════════════════
-          FOOTER
+          FOOTER (WITH ISE ATTRIBUTION)
       ══════════════════════════════════════════════ */}
-      <footer className="relative z-20 w-full bg-slate-50 border-t border-slate-200/80 py-4 px-4 sm:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5 text-[11px] sm:text-xs font-mono text-slate-400">
-          <span>
-            <strong className="font-sans font-bold text-slate-600">Global Academy of Technology</strong>
-            &nbsp;· Ideal Homes Township, Rajarajeshwari Nagar, Bengaluru - 560098
-          </span>
-          <span className="tracking-widest text-slate-400 uppercase">
-            Autonomous · VTU · AICTE · NAAC 'A' · NBA
-          </span>
-        </div>
-      </footer>
+      <Footer forceShow />
     </div>
   );
 };

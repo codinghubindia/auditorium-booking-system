@@ -10,19 +10,8 @@ export default defineConfig({
       devOptions: {
         enabled: true,
       },
-      includeAssets: [
-        'favicon.ico',
-        'favicon.svg',
-        'apple-touch-icon.png',
-        'pwa-gat-192.png',
-        'pwa-gat-512.png',
-        'pwa-gat-maskable-512.png',
-        'pwa-192x192.png',
-        'pwa-512x512.png',
-        'pwa-maskable-512x512.png',
-        'assets/main-logo.webp',
-        'assets/gat-crest.png',
-      ],
+      includeAssets: [],
+      includeManifestIcons: false,
       manifest: {
         name: 'GAT VenueDesk — Global Academy of Technology',
         short_name: 'GAT VenueDesk',
@@ -75,7 +64,7 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/],
+        navigateFallbackDenylist: [/^\/api/, /\.[a-z0-9]+$/i],
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
         runtimeCaching: [

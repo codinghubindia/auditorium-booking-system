@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.js';
 import { Navbar } from './components/common/Navbar.js';
+import { Footer } from './components/common/Footer.js';
 import { OfflineBanner } from './components/common/OfflineBanner.js';
 import { PwaInstallBanner } from './components/common/PwaInstallBanner.js';
 import { ProtectedRoute } from './components/guards/ProtectedRoute.js';
@@ -161,6 +162,7 @@ export const App: React.FC = () => {
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </main>
+          <Footer />
         </div>
       </BrowserRouter>
     </AuthProvider>
