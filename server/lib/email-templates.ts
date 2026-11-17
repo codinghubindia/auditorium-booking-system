@@ -43,36 +43,129 @@ function getSlotLabel(slotId: string, slotIds?: string[]): string {
   return slot ? `${slotNum} (${slot.label})` : slotId;
 }
 
-function getHeaderHtml(title: string, subtitle: string): string {
+/**
+ * Common Animation Styles and Responsive Email CSS
+ */
+const EMAIL_HEAD_STYLES = `
+  <style>
+    @keyframes shimmerBar {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    @keyframes pulseGlowGreen {
+      0% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    @keyframes pulseGlowRed {
+      0% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    @keyframes pulseGlowBlue {
+      0% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(0, 48, 135, 0.6); }
+      70% { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(0, 48, 135, 0); }
+      100% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(0, 48, 135, 0); }
+    }
+    @keyframes floatCard {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+    .shimmer-accent {
+      background: linear-gradient(90deg, #003087 0%, #D4A017 35%, #F59E0B 50%, #D4A017 65%, #003087 100%);
+      background-size: 200% 100%;
+      animation: shimmerBar 3.5s infinite linear;
+    }
+    .pulse-dot-green {
+      animation: pulseGlowGreen 2s infinite ease-in-out;
+    }
+    .pulse-dot-red {
+      animation: pulseGlowRed 2s infinite ease-in-out;
+    }
+    .pulse-dot-blue {
+      animation: pulseGlowBlue 2s infinite ease-in-out;
+    }
+    .floating-box {
+      animation: floatCard 4s ease-in-out infinite;
+    }
+    .action-button:hover {
+      background-color: #002570 !important;
+      transform: translateY(-1px) !important;
+      box-shadow: 0 6px 20px rgba(0, 48, 135, 0.3) !important;
+    }
+    @media only screen and (max-width: 600px) {
+      .email-container { width: 100% !important; border-radius: 0 !important; }
+      .header-content { padding: 24px 16px !important; }
+      .body-content { padding: 20px 16px !important; }
+      .ticket-grid td { display: block !important; width: 100% !important; padding: 4px 0 !important; }
+    }
+  </style>
+`;
+
+/**
+ * Institutional Header with GAT Logo Tile and 2D Shimmer Gradient Bar
+ */
+function getHeaderHtml(subtitle: string): string {
   return `
-    <div style="background-color: #003087; padding: 28px 24px; text-align: center; border-radius: 12px 12px 0 0;">
-      <div style="color: #D4A017; font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px;">
-        Global Academy of Technology &bull; Bengaluru
-      </div>
-      <h1 style="color: #ffffff; font-size: 22px; font-weight: 800; margin: 0; letter-spacing: -0.5px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-        GAT VenueDesk
-      </h1>
-      <p style="color: #cbd5e1; font-size: 13px; margin: 6px 0 0 0; font-weight: 500;">
-        ${subtitle}
-      </p>
-    </div>
-    <div style="height: 4px; background: linear-gradient(90deg, #003087 0%, #D4A017 50%, #003087 100%);"></div>
+    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background: linear-gradient(135deg, #001948 0%, #003087 60%, #0a3d91 100%); border-radius: 16px 16px 0 0; text-align: center;">
+      <tr>
+        <td class="header-content" style="padding: 32px 24px 24px 24px;" align="center">
+
+          <!-- Official GAT Logo in Rounded High-Density Tile -->
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto 14px auto;">
+            <tr>
+              <td align="center" style="background-color: #ffffff; padding: 7px; border-radius: 16px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), 0 0 0 2px #D4A017;">
+                <img src="cid:gatlogo" alt="GAT Crest" width="56" height="56" style="display: block; width: 56px; height: 56px; object-fit: contain; border-radius: 10px;" />
+              </td>
+            </tr>
+          </table>
+
+          <!-- College Accreditation Banner -->
+          <div style="color: #D4A017; font-size: 10px; font-weight: 800; letter-spacing: 2.2px; text-transform: uppercase; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Courier New', monospace; margin-bottom: 6px;">
+            GLOBAL ACADEMY OF TECHNOLOGY &bull; BENGALURU
+          </div>
+
+          <!-- Application Brand Name -->
+          <h1 style="color: #ffffff; font-size: 25px; font-weight: 900; margin: 0; letter-spacing: -0.5px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+            GAT <span style="color: #F8D068;">VenueDesk</span>
+          </h1>
+
+          <!-- Subtitle / Department Descriptor -->
+          <p style="color: #cbd5e1; font-size: 13px; margin: 6px 0 0 0; font-weight: 500; letter-spacing: 0.3px;">
+            ${subtitle}
+          </p>
+        </td>
+      </tr>
+    </table>
+
+    <!-- 2D Animated Shimmer Accent Ribbon -->
+    <div class="shimmer-accent" style="height: 5px; background: linear-gradient(90deg, #003087 0%, #D4A017 35%, #F59E0B 50%, #D4A017 65%, #003087 100%); background-size: 200% 100%;"></div>
   `;
 }
 
+/**
+ * Institutional Footer with College Address & Verification Details
+ */
 function getFooterHtml(): string {
   return `
-    <div style="background-color: #f8fafc; padding: 20px 24px; text-align: center; border-radius: 0 0 12px 12px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; line-height: 1.6;">
-      <p style="margin: 0 0 4px 0; font-weight: 600; color: #003087;">
-        Global Academy of Technology &bull; Auditorium & Venue Management
-      </p>
-      <p style="margin: 0;">
-        Ideal Homes Township, Rajarajeshwarinagar, Bengaluru, Karnataka 560098
-      </p>
-      <p style="margin: 6px 0 0 0; font-size: 11px; color: #94a3b8;">
-        This is an automated institutional notification from GAT VenueDesk. Please do not reply directly to this email.
-      </p>
-    </div>
+    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; border-radius: 0 0 16px 16px; text-align: center;">
+      <tr>
+        <td style="padding: 24px; font-size: 12px; color: #64748b; line-height: 1.6;">
+          <p style="margin: 0 0 4px 0; font-weight: 700; color: #003087; font-size: 13px;">
+            Global Academy of Technology &bull; Auditorium &amp; Venue Management
+          </p>
+          <p style="margin: 0 0 8px 0; color: #64748b;">
+            Ideal Homes Township, Rajarajeshwarinagar, Bengaluru, Karnataka 560098
+          </p>
+          <div style="display: inline-block; padding: 4px 10px; background-color: #e2e8f0; border-radius: 6px; font-size: 11px; font-family: monospace; color: #475569; margin-top: 4px;">
+            Official Automated Institutional Notification &bull; GAT VenueDesk
+          </div>
+          <p style="margin: 8px 0 0 0; font-size: 11px; color: #94a3b8;">
+            Please do not reply directly to this mailbox. For queries or venue rescheduling, consult the institutional admin desk.
+          </p>
+        </td>
+      </tr>
+    </table>
   `;
 }
 
@@ -92,66 +185,140 @@ export function getBookingConfirmationEmail(booking: BookingEmailData, venue: Ve
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${subject}</title>
+  ${EMAIL_HEAD_STYLES}
 </head>
-<body style="margin: 0; padding: 20px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #e2e8f0;">
-    ${getHeaderHtml('Reservation Confirmed', 'Official Institutional Venue Reservation')}
+<body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div class="email-container" style="max-width: 620px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 8px 30px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #cbd5e1;">
 
-    <div style="padding: 28px 24px;">
-      <div style="display: inline-block; background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px;">
-        &bull; Booking Confirmed
-      </div>
+    ${getHeaderHtml('Official Institutional Venue Reservation')}
 
-      <h2 style="color: #0f172a; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;">
+    <div class="body-content" style="padding: 28px 24px;">
+
+      <!-- 2D Animated Status Badge -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 20px;">
+        <tr>
+          <td style="background-color: #ecfdf5; border: 1.5px solid #10b981; border-radius: 30px; padding: 6px 14px;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="padding-right: 8px;">
+                  <!-- Dual SVG + CSS 2D Pulse Dot -->
+                  <svg width="14" height="14" viewBox="0 0 14 14" style="vertical-align: middle; display: block;">
+                    <circle cx="7" cy="7" r="5" fill="#10B981" class="pulse-dot-green">
+                      <animate attributeName="r" values="4;6.5;4" dur="2s" repeatCount="indefinite"/>
+                      <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="7" cy="7" r="3" fill="#ffffff" />
+                  </svg>
+                </td>
+                <td style="font-size: 11px; font-weight: 800; color: #065f46; letter-spacing: 1.2px; text-transform: uppercase; font-family: monospace;">
+                  RESERVATION CONFIRMED &bull; CALENDAR LOGGED
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <!-- Salutation -->
+      <h2 style="color: #003087; font-size: 20px; font-weight: 800; margin: 0 0 10px 0; letter-spacing: -0.3px;">
         Dear ${booking.bookedBy},
       </h2>
-      <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 20px 0;">
-        Your venue reservation for <strong>${venue.name}</strong> has been successfully confirmed. The event details have been officially logged in the campus schedule.
+      <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 22px 0;">
+        Your venue reservation for <strong>${venue.name}</strong> has been officially confirmed on GAT VenueDesk. The required operational slots have been secured and logged into the campus master schedule.
       </p>
 
-      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin-bottom: 24px;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; width: 140px; font-weight: 600;">Booking Ref:</td>
-            <td style="padding: 6px 0; color: #003087; font-weight: 800; font-family: monospace; font-size: 14px;">${booking.bookingReference}</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Venue:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Reservation Date:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${booking.bookingDate}</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Operational Slot:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">${slotText}</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Department / Branch:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">${booking.branch}</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Event Title:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${booking.purpose.title}</td>
-          </tr>
-          ${
-            booking.contactPhone
-              ? `<tr><td style="padding: 6px 0; color: #64748b; font-weight: 600;">Contact Phone:</td><td style="padding: 6px 0; color: #0f172a;">${booking.contactPhone}</td></tr>`
-              : ''
-          }
-        </table>
+      <!-- ── VIP Institutional Reservation Ticket Card ── -->
+      <div class="floating-box" style="background: #ffffff; border: 2px solid #e2e8f0; border-radius: 14px; overflow: hidden; margin-bottom: 24px; box-shadow: 0 4px 16px rgba(0, 48, 135, 0.05);">
+
+        <!-- Ticket Header (Ref Code & Department) -->
+        <div style="background-color: #f8fafc; border-bottom: 2px dashed #cbd5e1; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center;">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+              <td align="left">
+                <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #64748b; font-family: monospace;">Booking Reference:</span>
+                <div style="font-family: 'Courier New', Courier, monospace; font-size: 16px; font-weight: 900; color: #003087; letter-spacing: 0.5px; margin-top: 2px;">
+                  ${booking.bookingReference}
+                </div>
+              </td>
+              <td align="right">
+                <span style="display: inline-block; background-color: #003087; color: #F8D068; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 8px; font-family: monospace; border: 1px solid #D4A017;">
+                  ${booking.branch}
+                </span>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <!-- Ticket Body Details -->
+        <div style="padding: 18px;">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="ticket-grid" style="font-size: 13px;">
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600; width: 140px;">Facility / Hall:</td>
+              <td style="padding: 7px 0; color: #003087; font-weight: 800; font-size: 14px;">
+                ${venue.name}
+                ${venue.code ? `<span style="font-size: 11px; color: #64748b; font-weight: 500;">(${venue.code})</span>` : ''}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Reservation Date:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 700; font-family: monospace;">
+                ${booking.bookingDate}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Time Window(s):</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 700;">
+                <span style="background-color: #fffbeb; color: #92400e; padding: 3px 8px; border-radius: 6px; border: 1px solid #fde68a; font-family: monospace;">
+                  ${slotText}
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Faculty In-Charge:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 600;">
+                ${booking.bookedBy}
+              </td>
+            </tr>
+            ${
+              booking.contactPhone
+                ? `<tr><td style="padding: 7px 0; color: #64748b; font-weight: 600;">Contact Phone:</td><td style="padding: 7px 0; color: #0f172a; font-family: monospace;">${booking.contactPhone}</td></tr>`
+                : ''
+            }
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Event Title:</td>
+              <td style="padding: 7px 0; color: #003087; font-weight: 700;">
+                ${booking.purpose.title}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600; vertical-align: top;">Overview / Scope:</td>
+              <td style="padding: 7px 0; color: #334155; line-height: 1.5;">
+                ${booking.purpose.description}
+              </td>
+            </tr>
+          </table>
+        </div>
       </div>
 
-      <div style="background-color: #eff6ff; border-left: 4px solid #003087; padding: 12px 16px; border-radius: 4px; margin-bottom: 24px;">
-        <p style="margin: 0; font-size: 12px; color: #1e3a8a; line-height: 1.5;">
-          <strong>Calendar Invitation Attached:</strong> An official iCalendar (.ics) invite is attached. You can open it to automatically sync this venue booking to your Google Calendar or Outlook.
-        </p>
-      </div>
+      <!-- Calendar Sync Callout -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f0f7ff; border: 1.5px solid #bfdbfe; border-left: 5px solid #003087; border-radius: 10px; margin-bottom: 22px;">
+        <tr>
+          <td style="padding: 14px 16px;">
+            <div style="font-size: 13px; font-weight: 700; color: #003087; margin-bottom: 4px;">
+              📅 Official Calendar Invite (.ics) Attached
+            </div>
+            <div style="font-size: 12px; color: #1e3a8a; line-height: 1.5;">
+              Open or download the attached <strong>${booking.bookingReference}.ics</strong> file on your device to instantly synchronize this reservation with Google Calendar, Microsoft Outlook, or Apple Calendar.
+            </div>
+          </td>
+        </tr>
+      </table>
 
-      <p style="color: #64748b; font-size: 12px; line-height: 1.5; margin: 0;">
-        If you need to make adjustments or release this slot prior to the event date, please coordinate with the institutional venue administrator.
+      <!-- Prompt Notice -->
+      <p style="color: #64748b; font-size: 12px; line-height: 1.6; margin: 0;">
+        Need to make changes or release this venue? Coordinate with your department coordinator or the central venue administrator.
       </p>
     </div>
 
@@ -159,20 +326,21 @@ export function getBookingConfirmationEmail(booking: BookingEmailData, venue: Ve
   </div>
 </body>
 </html>
-  `;
+  `.trim();
 
   const text = `
 GAT VenueDesk — Booking Confirmed
-=========================================
+============================================================
 Booking Reference: ${booking.bookingReference}
 Venue: ${venue.name}
-Date: ${booking.bookingDate}
-Slot: ${slotText}
-Booked By: ${booking.bookedBy} (${booking.branch})
+Reservation Date: ${booking.bookingDate}
+Time Window: ${slotText}
+Department: ${booking.branch}
+Faculty In-Charge: ${booking.bookedBy} (${booking.contactEmail || 'N/A'})
 Event Title: ${booking.purpose.title}
-Purpose: ${booking.purpose.description}
+Event Overview: ${booking.purpose.description}
 
-An official .ics calendar file is attached for 1-click addition to Google Calendar and Outlook.
+An official .ics calendar file is attached for 1-click calendar addition.
 Global Academy of Technology, Bengaluru
   `.trim();
 
@@ -196,56 +364,112 @@ export function getBookingCancellationEmail(
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${subject}</title>
+  ${EMAIL_HEAD_STYLES}
 </head>
-<body style="margin: 0; padding: 20px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #e2e8f0;">
-    ${getHeaderHtml('Reservation Cancelled', 'Notice of Venue Slot Release')}
+<body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div class="email-container" style="max-width: 620px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 8px 30px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #cbd5e1;">
 
-    <div style="padding: 28px 24px;">
-      <div style="display: inline-block; background-color: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px;">
-        &bull; Reservation Cancelled
-      </div>
+    ${getHeaderHtml('Notice of Venue Slot Release')}
 
-      <h2 style="color: #0f172a; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;">
+    <div class="body-content" style="padding: 28px 24px;">
+
+      <!-- 2D Animated Cancellation Status Badge -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 20px;">
+        <tr>
+          <td style="background-color: #fef2f2; border: 1.5px solid #ef4444; border-radius: 30px; padding: 6px 14px;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="padding-right: 8px;">
+                  <svg width="14" height="14" viewBox="0 0 14 14" style="vertical-align: middle; display: block;">
+                    <circle cx="7" cy="7" r="5" fill="#EF4444" class="pulse-dot-red">
+                      <animate attributeName="r" values="4;6.5;4" dur="2s" repeatCount="indefinite"/>
+                      <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="7" cy="7" r="3" fill="#ffffff" />
+                  </svg>
+                </td>
+                <td style="font-size: 11px; font-weight: 800; color: #991b1b; letter-spacing: 1.2px; text-transform: uppercase; font-family: monospace;">
+                  RESERVATION CANCELLED &bull; SLOT RELEASED
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <!-- Salutation -->
+      <h2 style="color: #991b1b; font-size: 20px; font-weight: 800; margin: 0 0 10px 0; letter-spacing: -0.3px;">
         Dear ${booking.bookedBy},
       </h2>
-      <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 20px 0;">
-        Please be informed that the venue reservation for <strong>${venue.name}</strong> on <strong>${booking.bookingDate}</strong> has been cancelled and the slot released back into the institutional pool.
+      <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 22px 0;">
+        Please be informed that the venue reservation for <strong>${venue.name}</strong> on <strong>${booking.bookingDate}</strong> has been cancelled and the slot has been returned to the campus availability matrix.
       </p>
 
-      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin-bottom: 24px;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; width: 140px; font-weight: 600;">Booking Ref:</td>
-            <td style="padding: 6px 0; color: #003087; font-weight: 800; font-family: monospace; font-size: 14px;">${booking.bookingReference}</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Venue:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Date & Slot:</td>
-            <td style="padding: 6px 0; color: #0f172a;">${booking.bookingDate} (${slotText})</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Event Title:</td>
-            <td style="padding: 6px 0; color: #0f172a;">${booking.purpose.title}</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px 0; color: #991b1b; font-weight: 700;">Cancellation Reason:</td>
-            <td style="padding: 6px 0; color: #991b1b; font-weight: 600;">${reason || 'Cancelled by administrator'}</td>
-          </tr>
-          ${
-            cancelledByUsername
-              ? `<tr><td style="padding: 6px 0; color: #64748b; font-weight: 600;">Cancelled By:</td><td style="padding: 6px 0; color: #0f172a;">@${cancelledByUsername}</td></tr>`
-              : ''
-          }
-        </table>
+      <!-- Ticket Card Breakdown -->
+      <div style="background: #ffffff; border: 2px solid #fee2e2; border-radius: 14px; overflow: hidden; margin-bottom: 24px; box-shadow: 0 4px 16px rgba(153, 27, 27, 0.05);">
+        <div style="background-color: #fff1f2; border-bottom: 2px dashed #fca5a5; padding: 14px 18px;">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+              <td align="left">
+                <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #991b1b; font-family: monospace;">Released Reference:</span>
+                <div style="font-family: 'Courier New', Courier, monospace; font-size: 16px; font-weight: 900; color: #991b1b; letter-spacing: 0.5px; margin-top: 2px;">
+                  ${booking.bookingReference}
+                </div>
+              </td>
+              <td align="right">
+                <span style="display: inline-block; background-color: #991b1b; color: #ffffff; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 8px; font-family: monospace;">
+                  CANCELLED
+                </span>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <div style="padding: 18px;">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size: 13px;">
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600; width: 150px;">Facility:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Date &amp; Time:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 600;">${booking.bookingDate} (${slotText})</td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Event Title:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 700;">${booking.purpose.title}</td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #991b1b; font-weight: 700;">Cancellation Reason:</td>
+              <td style="padding: 7px 0; color: #991b1b; font-weight: 700;">${reason || 'Cancelled by administrator'}</td>
+            </tr>
+            ${
+              cancelledByUsername
+                ? `<tr><td style="padding: 7px 0; color: #64748b; font-weight: 600;">Cancelled By:</td><td style="padding: 7px 0; color: #0f172a; font-family: monospace;">@${cancelledByUsername}</td></tr>`
+                : ''
+            }
+          </table>
+        </div>
       </div>
 
-      <p style="color: #64748b; font-size: 13px; line-height: 1.5; margin: 0;">
-        If this was done in error or you wish to schedule an alternate hall or date, please visit the <a href="https://gat.ac.in" style="color: #003087; font-weight: 600; text-decoration: underline;">GAT VenueDesk Portal</a>.
+      <!-- Calendar Cancellation Note -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fef2f2; border: 1.5px solid #fecaca; border-left: 5px solid #ef4444; border-radius: 10px; margin-bottom: 20px;">
+        <tr>
+          <td style="padding: 14px 16px;">
+            <div style="font-size: 13px; font-weight: 700; color: #991b1b; margin-bottom: 4px;">
+              Calendar Cancellation Attached
+            </div>
+            <div style="font-size: 12px; color: #7f1d1d; line-height: 1.5;">
+              An updated cancellation event (.ics) is attached to automatically remove or mark this booking as cancelled in your Google Calendar or Outlook.
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <p style="color: #64748b; font-size: 12px; line-height: 1.6; margin: 0;">
+        If you wish to schedule an alternative date or facility, please visit the GAT VenueDesk system.
       </p>
     </div>
 
@@ -253,19 +477,20 @@ export function getBookingCancellationEmail(
   </div>
 </body>
 </html>
-  `;
+  `.trim();
 
   const text = `
 GAT VenueDesk — Booking Cancelled
-=========================================
+============================================================
 Booking Reference: ${booking.bookingReference}
 Venue: ${venue.name}
-Date: ${booking.bookingDate} (${slotText})
-Event: ${booking.purpose.title}
-Reason: ${reason || 'Cancelled by administrator'}
-Cancelled By: ${cancelledByUsername || 'Campus Administrator'}
+Date & Slot: ${booking.bookingDate} (${slotText})
+Department: ${booking.branch}
+Event Title: ${booking.purpose.title}
+Cancellation Reason: ${reason}
+Cancelled By: ${cancelledByUsername || 'Administrator'}
 
-The venue slot has been released back to campus availability.
+An updated cancellation (.ics) is attached.
 Global Academy of Technology, Bengaluru
   `.trim();
 
@@ -288,49 +513,82 @@ export function getAdminAlertEmail(booking: BookingEmailData, venue: VenueEmailD
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${subject}</title>
+  ${EMAIL_HEAD_STYLES}
 </head>
-<body style="margin: 0; padding: 20px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #e2e8f0;">
-    ${getHeaderHtml('Campus Venue Activity Alert', 'Administrator Activity Notification')}
+<body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div class="email-container" style="max-width: 620px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 8px 30px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #cbd5e1;">
 
-    <div style="padding: 28px 24px;">
-      <h2 style="color: #003087; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;">
-        New Venue Reservation Logged
+    ${getHeaderHtml('Administrator Executive Alert')}
+
+    <div class="body-content" style="padding: 28px 24px;">
+
+      <!-- 2D Animated Admin Badge -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 20px;">
+        <tr>
+          <td style="background-color: #eff6ff; border: 1.5px solid #003087; border-radius: 30px; padding: 6px 14px;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="padding-right: 8px;">
+                  <svg width="14" height="14" viewBox="0 0 14 14" style="vertical-align: middle; display: block;">
+                    <circle cx="7" cy="7" r="5" fill="#003087" class="pulse-dot-blue">
+                      <animate attributeName="r" values="4;6.5;4" dur="2s" repeatCount="indefinite"/>
+                      <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="7" cy="7" r="3" fill="#ffffff" />
+                  </svg>
+                </td>
+                <td style="font-size: 11px; font-weight: 800; color: #003087; letter-spacing: 1.2px; text-transform: uppercase; font-family: monospace;">
+                  ADMINISTRATIVE AUDIT NOTIFICATION
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <h2 style="color: #003087; font-size: 19px; font-weight: 800; margin: 0 0 10px 0;">
+        New Venue Reservation Placed
       </h2>
       <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 20px 0;">
-        A new booking reservation has been successfully placed on the GAT VenueDesk system:
+        A new booking has been confirmed on GAT VenueDesk with the following schedule details:
       </p>
 
-      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin-bottom: 24px;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+      <div style="background-color: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 22px;">
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size: 13px;">
           <tr>
-            <td style="padding: 6px 0; color: #64748b; width: 140px; font-weight: 600;">Reference Code:</td>
-            <td style="padding: 6px 0; color: #003087; font-weight: 800; font-family: monospace;">${booking.bookingReference}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600; width: 140px;">Reference Code:</td>
+            <td style="padding: 7px 0; color: #003087; font-weight: 800; font-family: monospace; font-size: 14px;">${booking.bookingReference}</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Facility:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Facility:</td>
+            <td style="padding: 7px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Date:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${booking.bookingDate}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Date:</td>
+            <td style="padding: 7px 0; color: #0f172a; font-weight: 700; font-family: monospace;">${booking.bookingDate}</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Slot:</td>
-            <td style="padding: 6px 0; color: #0f172a;">${slotText}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Slot(s):</td>
+            <td style="padding: 7px 0; color: #0f172a; font-weight: 600;">${slotText}</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Department:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">${booking.branch}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Department:</td>
+            <td style="padding: 7px 0; color: #0f172a; font-weight: 600;">${booking.branch}</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Organizer:</td>
-            <td style="padding: 6px 0; color: #0f172a;">${booking.bookedBy} (${booking.contactEmail || 'No email'})</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Organizer:</td>
+            <td style="padding: 7px 0; color: #0f172a;">${booking.bookedBy} (${booking.contactEmail || 'No email'})</td>
           </tr>
+          ${
+            booking.contactPhone
+              ? `<tr><td style="padding: 7px 0; color: #64748b; font-weight: 600;">Mobile:</td><td style="padding: 7px 0; color: #0f172a; font-family: monospace;">${booking.contactPhone}</td></tr>`
+              : ''
+          }
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Event Title:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${booking.purpose.title}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Event Title:</td>
+            <td style="padding: 7px 0; color: #003087; font-weight: 700;">${booking.purpose.title}</td>
           </tr>
         </table>
       </div>
@@ -344,9 +602,9 @@ export function getAdminAlertEmail(booking: BookingEmailData, venue: VenueEmailD
 
   const text = `
 GAT VenueDesk — Admin Alert: New Reservation
-============================================
-Ref: ${booking.bookingReference}
-Venue: ${venue.name}
+============================================================
+Reference: ${booking.bookingReference}
+Facility: ${venue.name}
 Date: ${booking.bookingDate} (${slotText})
 Department: ${booking.branch}
 Booked By: ${booking.bookedBy} (${booking.contactEmail || 'N/A'})
@@ -374,56 +632,77 @@ export function getAdminCancellationAlertEmail(
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${subject}</title>
+  ${EMAIL_HEAD_STYLES}
 </head>
-<body style="margin: 0; padding: 20px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #e2e8f0;">
-    ${getHeaderHtml('Campus Venue Cancellation Alert', 'Administrator Activity Notification')}
+<body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div class="email-container" style="max-width: 620px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 8px 30px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #cbd5e1;">
 
-    <div style="padding: 28px 24px;">
-      <div style="display: inline-block; background-color: #fee2e2; color: #991b1b; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;">
-        Reservation Cancelled
-      </div>
-      <h2 style="color: #991b1b; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;">
-        Venue Slot Released
+    ${getHeaderHtml('Administrator Executive Alert')}
+
+    <div class="body-content" style="padding: 28px 24px;">
+
+      <!-- 2D Animated Admin Alert Badge -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 20px;">
+        <tr>
+          <td style="background-color: #fef2f2; border: 1.5px solid #ef4444; border-radius: 30px; padding: 6px 14px;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="padding-right: 8px;">
+                  <svg width="14" height="14" viewBox="0 0 14 14" style="vertical-align: middle; display: block;">
+                    <circle cx="7" cy="7" r="5" fill="#EF4444" class="pulse-dot-red">
+                      <animate attributeName="r" values="4;6.5;4" dur="2s" repeatCount="indefinite"/>
+                      <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="7" cy="7" r="3" fill="#ffffff" />
+                  </svg>
+                </td>
+                <td style="font-size: 11px; font-weight: 800; color: #991b1b; letter-spacing: 1.2px; text-transform: uppercase; font-family: monospace;">
+                  ADMIN ALERT &bull; VENUE SLOT RELEASED
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <h2 style="color: #991b1b; font-size: 19px; font-weight: 800; margin: 0 0 10px 0;">
+        Reservation Cancelled &amp; Slot Released
       </h2>
       <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 20px 0;">
-        A venue reservation on GAT VenueDesk has been cancelled and the slot is now open for reassignment:
+        A venue reservation on GAT VenueDesk has been cancelled. The time slot is now marked available in the schedule:
       </p>
 
-      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin-bottom: 24px;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+      <div style="background-color: #fff1f2; border: 1.5px solid #fecaca; border-radius: 12px; padding: 18px; margin-bottom: 22px;">
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size: 13px;">
           <tr>
-            <td style="padding: 6px 0; color: #64748b; width: 140px; font-weight: 600;">Reference Code:</td>
-            <td style="padding: 6px 0; color: #003087; font-weight: 800; font-family: monospace;">${booking.bookingReference}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600; width: 150px;">Booking Ref:</td>
+            <td style="padding: 7px 0; color: #991b1b; font-weight: 800; font-family: monospace; font-size: 14px;">${booking.bookingReference}</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Facility:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Facility:</td>
+            <td style="padding: 7px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Date:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 700;">${booking.bookingDate}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Date &amp; Slot:</td>
+            <td style="padding: 7px 0; color: #0f172a; font-weight: 600;">${booking.bookingDate} (${slotText})</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Slot:</td>
-            <td style="padding: 6px 0; color: #0f172a;">${slotText}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Department:</td>
+            <td style="padding: 7px 0; color: #0f172a; font-weight: 600;">${booking.branch}</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Department:</td>
-            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">${booking.branch}</td>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Organizer:</td>
+            <td style="padding: 7px 0; color: #0f172a;">${booking.bookedBy} (${booking.contactEmail || 'No email'})</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Organizer:</td>
-            <td style="padding: 6px 0; color: #0f172a;">${booking.bookedBy} (${booking.contactEmail || 'No email'})</td>
+            <td style="padding: 7px 0; color: #991b1b; font-weight: 700;">Cancelled By:</td>
+            <td style="padding: 7px 0; color: #991b1b; font-weight: 700;">${cancelledBy || 'Administrator'}</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Cancelled By:</td>
-            <td style="padding: 6px 0; color: #991b1b; font-weight: 700;">${cancelledBy || 'Administrator'}</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px 0; color: #64748b; font-weight: 600;">Cancellation Reason:</td>
-            <td style="padding: 6px 0; color: #0f172a;">${reason}</td>
+            <td style="padding: 7px 0; color: #991b1b; font-weight: 700;">Cancellation Reason:</td>
+            <td style="padding: 7px 0; color: #991b1b; font-weight: 700;">${reason}</td>
           </tr>
         </table>
       </div>
@@ -437,10 +716,10 @@ export function getAdminCancellationAlertEmail(
 
   const text = `
 GAT VenueDesk — Admin Alert: Reservation Cancelled
-=================================================
+============================================================
 Ref: ${booking.bookingReference}
 Venue: ${venue.name}
-Date: ${booking.bookingDate} (${slotText})
+Date & Slot: ${booking.bookingDate} (${slotText})
 Department: ${booking.branch}
 Booked By: ${booking.bookedBy} (${booking.contactEmail || 'N/A'})
 Cancelled By: ${cancelledBy || 'Administrator'}

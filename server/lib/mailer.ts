@@ -1,3 +1,6 @@
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import { generateIcsCalendarInvite } from './calendar-invite.js';
@@ -9,6 +12,28 @@ import {
 } from './email-templates.js';
 import { connectToDatabase } from './mongodb.js';
 import { logAuditEvent } from './audit.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+function getLogoAttachment(): { filename: string; path: string; cid: string } | null {
+  const candidates = [
+    path.resolve(process.cwd(), 'server/assets/gat-logo.png'),
+    path.resolve(process.cwd(), 'client/public/assets/gat-crest.png'),
+    path.resolve(process.cwd(), 'client/public/pwa-gat-192.png'),
+    path.resolve(__dirname, '../assets/gat-logo.png'),
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) {
+      return {
+        filename: 'gat-logo.png',
+        path: c,
+        cid: 'gatlogo',
+      };
+    }
+  }
+  return null;
+}
 
 let transporterInstance: Transporter | null = null;
 let currentPrimaryHost = '';
@@ -92,8 +117,10 @@ export interface SendMailOptions {
   text: string;
   attachments?: Array<{
     filename: string;
-    content: string | Buffer;
+    content?: string | Buffer;
+    path?: string;
     contentType?: string;
+    cid?: string;
   }>;
 }
 
@@ -107,6 +134,13 @@ export async function sendEmailSafe(
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const from = process.env.EMAIL_FROM || 'GAT VenueDesk <venuedesk@gat.ac.in>';
   const transporter = getMailerTransporter();
+
+  // Prepare attachments array with official GAT logo CID embedded
+  const attachments = [...(options.attachments || [])];
+  const logo = getLogoAttachment();
+  if (logo && !attachments.some((a) => a.cid === 'gatlogo')) {
+    attachments.push(logo);
+  }
 
   // If credentials are not configured, simulate delivery safely
   if (!transporter) {
@@ -122,7 +156,7 @@ export async function sendEmailSafe(
       subject: options.subject,
       html: options.html,
       text: options.text,
-      attachments: options.attachments,
+      attachments,
     });
 
     console.log(`[Mailer] Message sent to ${options.to}: ${info.messageId}`);
@@ -143,7 +177,7 @@ export async function sendEmailSafe(
           subject: options.subject,
           html: options.html,
           text: options.text,
-          attachments: options.attachments,
+          attachments,
         });
 
         // Swap primary and fallback hosts so subsequent sends immediately use the working host
