@@ -9,6 +9,9 @@ import {
   getBookingCancellationEmail,
   getAdminAlertEmail,
   getAdminCancellationAlertEmail,
+  getAdminCancellationRequestAlertEmail,
+  getBookingCancellationApprovalEmail,
+  getBookingCancellationRejectionEmail,
 } from './email-templates.js';
 import { connectToDatabase } from './mongodb.js';
 import { logAuditEvent } from './audit.js';
@@ -339,6 +342,149 @@ export function sendBookingCancellationNotification(
       }
     } catch (err) {
       console.error('[Mailer] Background cancellation dispatch error:', err);
+    }
+  });
+}
+
+/**
+ * Dispatches Admin Alert when a Department Requests Cancellation
+ * NOTE: Does NOT send an email to the department user; notifies campus admins only.
+ */
+export function sendAdminCancellationRequestAlert(
+  booking: any,
+  venue: any,
+  reason: string,
+  requestedByUsername?: string
+): void {
+  setImmediate(async () => {
+    try {
+      const adminAlerts = process.env.ADMIN_ALERT_EMAILS?.trim();
+      if (!adminAlerts) return;
+
+      const adminRecipients = adminAlerts.split(',').map((e) => e.trim()).filter(Boolean);
+      if (adminRecipients.length === 0) return;
+
+      const { subject, html, text } = getAdminCancellationRequestAlertEmail(
+        booking,
+        venue,
+        reason,
+        requestedByUsername
+      );
+
+      await sendEmailSafe({
+        to: adminRecipients,
+        subject,
+        html,
+        text,
+      });
+    } catch (err) {
+      console.error('[Mailer] Background cancellation request alert error:', err);
+    }
+  });
+}
+
+/**
+ * Dispatches Booking Cancellation Approval Email
+ * Sent to the department organizer with reasons and calendar cancellation .ics attachment.
+ */
+export function sendBookingCancellationApprovalNotification(
+  booking: any,
+  venue: any,
+  reason: string,
+  approvedByUsername?: string
+): void {
+  setImmediate(async () => {
+    try {
+      const recipient = booking.contactEmail?.trim();
+
+      // 1. Send approval email with updated calendar invite to department organizer
+      if (recipient) {
+        const { subject, html, text } = getBookingCancellationApprovalEmail(
+          booking,
+          venue,
+          reason,
+          approvedByUsername
+        );
+        const icsAttachment = generateIcsCalendarInvite(booking, venue, 'CANCELLED');
+
+        await sendEmailSafe(
+          {
+            to: recipient,
+            subject,
+            html,
+            text,
+            attachments: [
+              {
+                filename: icsAttachment.filename,
+                content: icsAttachment.content,
+                contentType: icsAttachment.contentType,
+              },
+            ],
+          },
+          { bookingRef: booking.bookingReference }
+        );
+      }
+
+      // 2. Send cancellation alert to campus admin list
+      const adminAlerts = process.env.ADMIN_ALERT_EMAILS?.trim();
+      if (adminAlerts) {
+        const adminRecipients = adminAlerts.split(',').map((e) => e.trim()).filter(Boolean);
+        if (adminRecipients.length > 0) {
+          const { subject, html, text } = getAdminCancellationAlertEmail(
+            booking,
+            venue,
+            reason,
+            approvedByUsername
+          );
+          await sendEmailSafe({
+            to: adminRecipients,
+            subject,
+            html,
+            text,
+          });
+        }
+      }
+    } catch (err) {
+      console.error('[Mailer] Background cancellation approval dispatch error:', err);
+    }
+  });
+}
+
+/**
+ * Dispatches Booking Cancellation Rejection Email
+ * Sent to the department organizer with administrator rejection remarks.
+ */
+export function sendBookingCancellationRejectionNotification(
+  booking: any,
+  venue: any,
+  adminRemarks: string,
+  departmentReason?: string,
+  rejectedByUsername?: string
+): void {
+  setImmediate(async () => {
+    try {
+      const recipient = booking.contactEmail?.trim();
+      if (!recipient) return;
+
+      const { subject, html, text } = getBookingCancellationRejectionEmail(
+        booking,
+        venue,
+        adminRemarks,
+        departmentReason,
+        rejectedByUsername
+      );
+
+      await sendEmailSafe(
+        {
+          to: recipient,
+          subject,
+          html,
+          text,
+        },
+        { bookingRef: booking.bookingReference }
+      );
+    } catch (err) {
+      console.error('[Mailer] Background cancellation rejection dispatch error:', err);
     }
   });
 }

@@ -67,6 +67,11 @@ const EMAIL_HEAD_STYLES = `
       70% { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(0, 48, 135, 0); }
       100% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(0, 48, 135, 0); }
     }
+    @keyframes pulseGlowAmber {
+      0% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.7); }
+      70% { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(217, 119, 6, 0); }
+      100% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); }
+    }
     @keyframes floatCard {
       0%, 100% { transform: translateY(0); }
       50% { transform: translateY(-3px); }
@@ -84,6 +89,9 @@ const EMAIL_HEAD_STYLES = `
     }
     .pulse-dot-blue {
       animation: pulseGlowBlue 2s infinite ease-in-out;
+    }
+    .pulse-dot-amber {
+      animation: pulseGlowAmber 2s infinite ease-in-out;
     }
     .floating-box {
       animation: floatCard 4s ease-in-out infinite;
@@ -724,6 +732,439 @@ Department: ${booking.branch}
 Booked By: ${booking.bookedBy} (${booking.contactEmail || 'N/A'})
 Cancelled By: ${cancelledBy || 'Administrator'}
 Cancellation Reason: ${reason}
+Global Academy of Technology, Bengaluru
+  `.trim();
+
+  return { subject, html, text };
+}
+
+/**
+ * 5. Administrative Cancellation Request Alert Email (Sent to campus admins when department requests cancellation)
+ */
+export function getAdminCancellationRequestAlertEmail(
+  booking: BookingEmailData,
+  venue: VenueEmailData,
+  reason: string,
+  requestedByUsername?: string
+): { subject: string; html: string; text: string } {
+  const slotText = getSlotLabel(booking.slotId, booking.slotIds);
+  const subject = `[Action Required] Cancellation Request: ${venue.name} by ${booking.branch} (${booking.bookingReference})`;
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${subject}</title>
+  ${EMAIL_HEAD_STYLES}
+</head>
+<body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div class="email-container" style="max-width: 620px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 8px 30px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #cbd5e1;">
+
+    ${getHeaderHtml('Administrator Executive Alert')}
+
+    <div class="body-content" style="padding: 28px 24px;">
+
+      <!-- 2D Animated Admin Badge -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 20px;">
+        <tr>
+          <td style="background-color: #fffbeb; border: 1.5px solid #d97706; border-radius: 30px; padding: 6px 14px;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="padding-right: 8px;">
+                  <svg width="14" height="14" viewBox="0 0 14 14" style="vertical-align: middle; display: block;">
+                    <circle cx="7" cy="7" r="5" fill="#d97706" class="pulse-dot-amber">
+                      <animate attributeName="r" values="4;6.5;4" dur="2s" repeatCount="indefinite"/>
+                      <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="7" cy="7" r="3" fill="#ffffff" />
+                  </svg>
+                </td>
+                <td style="font-size: 11px; font-weight: 800; color: #92400e; letter-spacing: 1.2px; text-transform: uppercase; font-family: monospace;">
+                  ACTION REQUIRED &bull; CANCELLATION REQUESTED
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <h2 style="color: #003087; font-size: 19px; font-weight: 800; margin: 0 0 10px 0;">
+        Department Cancellation Request Received
+      </h2>
+      <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 20px 0;">
+        A department user has submitted a formal cancellation request for the following venue booking. The venue slot is currently held pending your review and decision:
+      </p>
+
+      <div style="background-color: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 22px;">
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size: 13px;">
+          <tr>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600; width: 150px;">Reference Code:</td>
+            <td style="padding: 7px 0; color: #003087; font-weight: 800; font-family: monospace; font-size: 14px;">${booking.bookingReference}</td>
+          </tr>
+          <tr>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Facility:</td>
+            <td style="padding: 7px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
+          </tr>
+          <tr>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Date &amp; Slot:</td>
+            <td style="padding: 7px 0; color: #0f172a; font-weight: 700; font-family: monospace;">${booking.bookingDate} (${slotText})</td>
+          </tr>
+          <tr>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Department:</td>
+            <td style="padding: 7px 0; color: #0f172a; font-weight: 600;">${booking.branch}</td>
+          </tr>
+          <tr>
+            <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Requested By:</td>
+            <td style="padding: 7px 0; color: #0f172a;">${booking.bookedBy} (@${requestedByUsername || 'faculty'})</td>
+          </tr>
+          <tr>
+            <td style="padding: 7px 0; color: #92400e; font-weight: 700; vertical-align: top;">Submitted Reason:</td>
+            <td style="padding: 7px 0; color: #92400e; font-weight: 700; line-height: 1.5;">${reason}</td>
+          </tr>
+        </table>
+      </div>
+
+      <p style="color: #64748b; font-size: 12px; line-height: 1.6; margin: 0;">
+        Log into the GAT VenueDesk Master Schedule to approve (release slot) or reject (maintain booking) this cancellation request.
+      </p>
+    </div>
+
+    ${getFooterHtml()}
+  </div>
+</body>
+</html>
+  `.trim();
+
+  const text = `
+GAT VenueDesk — Admin Alert: Cancellation Request
+============================================================
+Reference: ${booking.bookingReference}
+Facility: ${venue.name}
+Date & Slot: ${booking.bookingDate} (${slotText})
+Department: ${booking.branch}
+Requested By: ${booking.bookedBy} (@${requestedByUsername || 'faculty'})
+Submitted Reason: ${reason}
+
+Action required: Please review in the GAT VenueDesk Master Schedule.
+Global Academy of Technology, Bengaluru
+  `.trim();
+
+  return { subject, html, text };
+}
+
+/**
+ * 6. Cancellation Request Approved Email (Sent to Organizer / contactEmail when admin approves)
+ */
+export function getBookingCancellationApprovalEmail(
+  booking: BookingEmailData,
+  venue: VenueEmailData,
+  reason: string,
+  approvedByUsername?: string
+): { subject: string; html: string; text: string } {
+  const slotText = getSlotLabel(booking.slotId, booking.slotIds);
+  const subject = `[Approved] Cancellation Request Approved: ${venue.name} (${booking.bookingReference})`;
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${subject}</title>
+  ${EMAIL_HEAD_STYLES}
+</head>
+<body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div class="email-container" style="max-width: 620px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 8px 30px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #cbd5e1;">
+
+    ${getHeaderHtml('Notice of Cancellation Request Approval')}
+
+    <div class="body-content" style="padding: 28px 24px;">
+
+      <!-- 2D Animated Badge -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 20px;">
+        <tr>
+          <td style="background-color: #ecfdf5; border: 1.5px solid #10b981; border-radius: 30px; padding: 6px 14px;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="padding-right: 8px;">
+                  <svg width="14" height="14" viewBox="0 0 14 14" style="vertical-align: middle; display: block;">
+                    <circle cx="7" cy="7" r="5" fill="#10B981" class="pulse-dot-green">
+                      <animate attributeName="r" values="4;6.5;4" dur="2s" repeatCount="indefinite"/>
+                      <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="7" cy="7" r="3" fill="#ffffff" />
+                  </svg>
+                </td>
+                <td style="font-size: 11px; font-weight: 800; color: #065f46; letter-spacing: 1.2px; text-transform: uppercase; font-family: monospace;">
+                  CANCELLATION APPROVED &bull; SLOT RELEASED
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <!-- Salutation -->
+      <h2 style="color: #003087; font-size: 20px; font-weight: 800; margin: 0 0 10px 0; letter-spacing: -0.3px;">
+        Dear ${booking.bookedBy},
+      </h2>
+      <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 22px 0;">
+        Your cancellation request for venue booking <strong>${venue.name}</strong> on <strong>${booking.bookingDate}</strong> has been officially <strong>APPROVED</strong> by the Central Administration. The booking has been cancelled and the slot has been released back to the campus schedule.
+      </p>
+
+      <!-- Ticket Card Breakdown -->
+      <div style="background: #ffffff; border: 2px solid #fee2e2; border-radius: 14px; overflow: hidden; margin-bottom: 24px; box-shadow: 0 4px 16px rgba(153, 27, 27, 0.05);">
+        <div style="background-color: #fff1f2; border-bottom: 2px dashed #fca5a5; padding: 14px 18px;">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+              <td align="left">
+                <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #991b1b; font-family: monospace;">Released Reference:</span>
+                <div style="font-family: 'Courier New', Courier, monospace; font-size: 16px; font-weight: 900; color: #991b1b; letter-spacing: 0.5px; margin-top: 2px;">
+                  ${booking.bookingReference}
+                </div>
+              </td>
+              <td align="right">
+                <span style="display: inline-block; background-color: #991b1b; color: #ffffff; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 8px; font-family: monospace;">
+                  CANCELLED
+                </span>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <div style="padding: 18px;">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size: 13px;">
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600; width: 150px;">Facility:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Date &amp; Time:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 600;">${booking.bookingDate} (${slotText})</td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Event Title:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 700;">${booking.purpose.title}</td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #991b1b; font-weight: 700; vertical-align: top;">Cancellation Reason:</td>
+              <td style="padding: 7px 0; color: #991b1b; font-weight: 700; line-height: 1.5;">${reason || 'Approved by administrator'}</td>
+            </tr>
+            ${
+              approvedByUsername
+                ? `<tr><td style="padding: 7px 0; color: #64748b; font-weight: 600;">Approved By:</td><td style="padding: 7px 0; color: #0f172a; font-family: monospace;">@${approvedByUsername}</td></tr>`
+                : ''
+            }
+          </table>
+        </div>
+      </div>
+
+      <!-- Calendar Cancellation Note -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fef2f2; border: 1.5px solid #fecaca; border-left: 5px solid #ef4444; border-radius: 10px; margin-bottom: 20px;">
+        <tr>
+          <td style="padding: 14px 16px;">
+            <div style="font-size: 13px; font-weight: 700; color: #991b1b; margin-bottom: 4px;">
+              Calendar Cancellation Attached
+            </div>
+            <div style="font-size: 12px; color: #7f1d1d; line-height: 1.5;">
+              An updated cancellation event (.ics) is attached to automatically remove or mark this booking as cancelled in your Google Calendar or Outlook.
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <p style="color: #64748b; font-size: 12px; line-height: 1.6; margin: 0;">
+        If you wish to schedule an alternative date or facility, please visit the GAT VenueDesk system.
+      </p>
+    </div>
+
+    ${getFooterHtml()}
+  </div>
+</body>
+</html>
+  `.trim();
+
+  const text = `
+GAT VenueDesk — Cancellation Request Approved
+============================================================
+Booking Reference: ${booking.bookingReference}
+Venue: ${venue.name}
+Date & Slot: ${booking.bookingDate} (${slotText})
+Department: ${booking.branch}
+Event Title: ${booking.purpose.title}
+Cancellation Reason: ${reason}
+Approved By: ${approvedByUsername || 'Central Administration'}
+
+The booking is now cancelled and the venue slot has been released.
+An updated calendar cancellation (.ics) is attached.
+Global Academy of Technology, Bengaluru
+  `.trim();
+
+  return { subject, html, text };
+}
+
+/**
+ * 7. Cancellation Request Rejected Email (Sent to Organizer / contactEmail when admin rejects)
+ */
+export function getBookingCancellationRejectionEmail(
+  booking: BookingEmailData,
+  venue: VenueEmailData,
+  adminRemarks: string,
+  departmentReason?: string,
+  rejectedByUsername?: string
+): { subject: string; html: string; text: string } {
+  const slotText = getSlotLabel(booking.slotId, booking.slotIds);
+  const subject = `[Notice] Cancellation Request Rejected: ${venue.name} (${booking.bookingReference})`;
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${subject}</title>
+  ${EMAIL_HEAD_STYLES}
+</head>
+<body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div class="email-container" style="max-width: 620px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 8px 30px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #cbd5e1;">
+
+    ${getHeaderHtml('Notice of Cancellation Request Decision')}
+
+    <div class="body-content" style="padding: 28px 24px;">
+
+      <!-- 2D Animated Badge -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 20px;">
+        <tr>
+          <td style="background-color: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 30px; padding: 6px 14px;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="padding-right: 8px;">
+                  <svg width="14" height="14" viewBox="0 0 14 14" style="vertical-align: middle; display: block;">
+                    <circle cx="7" cy="7" r="5" fill="#f59e0b" class="pulse-dot-amber">
+                      <animate attributeName="r" values="4;6.5;4" dur="2s" repeatCount="indefinite"/>
+                      <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="7" cy="7" r="3" fill="#ffffff" />
+                  </svg>
+                </td>
+                <td style="font-size: 11px; font-weight: 800; color: #92400e; letter-spacing: 1.2px; text-transform: uppercase; font-family: monospace;">
+                  CANCELLATION REQUEST REJECTED &bull; BOOKING CONFIRMED
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <!-- Salutation -->
+      <h2 style="color: #003087; font-size: 20px; font-weight: 800; margin: 0 0 10px 0; letter-spacing: -0.3px;">
+        Dear ${booking.bookedBy},
+      </h2>
+      <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 20px 0;">
+        Please be informed that your cancellation request for venue booking <strong>${venue.name}</strong> on <strong>${booking.bookingDate}</strong> has been <strong>REJECTED</strong> by the Central Administration.
+      </p>
+
+      <!-- Prominent Active Status Banner -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #eff6ff; border: 1.5px solid #bfdbfe; border-left: 5px solid #003087; border-radius: 10px; margin-bottom: 22px;">
+        <tr>
+          <td style="padding: 14px 16px;">
+            <div style="font-size: 13px; font-weight: 800; color: #003087; margin-bottom: 4px;">
+              📌 Status Confirmed &bull; Event Remains Active
+            </div>
+            <div style="font-size: 12px; color: #1e3a8a; line-height: 1.5;">
+              This venue slot remains officially <strong>CONFIRMED</strong> on the campus master schedule under <strong>${booking.branch}</strong>. Your department remains responsible for the reserved time window.
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <!-- Ticket Card Breakdown -->
+      <div style="background: #ffffff; border: 2px solid #e2e8f0; border-radius: 14px; overflow: hidden; margin-bottom: 24px; box-shadow: 0 4px 16px rgba(0, 48, 135, 0.05);">
+        <div style="background-color: #f8fafc; border-bottom: 2px dashed #cbd5e1; padding: 14px 18px;">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+              <td align="left">
+                <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #64748b; font-family: monospace;">Booking Reference:</span>
+                <div style="font-family: 'Courier New', Courier, monospace; font-size: 16px; font-weight: 900; color: #003087; letter-spacing: 0.5px; margin-top: 2px;">
+                  ${booking.bookingReference}
+                </div>
+              </td>
+              <td align="right">
+                <span style="display: inline-block; background-color: #10b981; color: #ffffff; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 8px; font-family: monospace;">
+                  CONFIRMED
+                </span>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <div style="padding: 18px;">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size: 13px;">
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600; width: 160px;">Facility / Hall:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 700;">${venue.name}</td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Scheduled Date &amp; Time:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 600;">${booking.bookingDate} (${slotText})</td>
+            </tr>
+            <tr>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Event Title:</td>
+              <td style="padding: 7px 0; color: #0f172a; font-weight: 700;">${booking.purpose.title}</td>
+            </tr>
+            ${
+              departmentReason
+                ? `<tr>
+                    <td style="padding: 7px 0; color: #64748b; font-weight: 600; vertical-align: top;">Department Justification:</td>
+                    <td style="padding: 7px 0; color: #475569; line-height: 1.5;">${departmentReason}</td>
+                  </tr>`
+                : ''
+            }
+            <tr>
+              <td style="padding: 7px 0; color: #92400e; font-weight: 700; vertical-align: top;">Admin Rejection Reason:</td>
+              <td style="padding: 7px 0; color: #92400e; font-weight: 800; line-height: 1.5;">
+                ${adminRemarks}
+              </td>
+            </tr>
+            ${
+              rejectedByUsername
+                ? `<tr>
+                    <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Reviewed By:</td>
+                    <td style="padding: 7px 0; color: #0f172a; font-family: monospace;">@${rejectedByUsername}</td>
+                  </tr>`
+                : ''
+            }
+          </table>
+        </div>
+      </div>
+
+      <p style="color: #64748b; font-size: 12px; line-height: 1.6; margin: 0;">
+        For further questions or to discuss this decision, please reach out directly to the Central Administration office.
+      </p>
+    </div>
+
+    ${getFooterHtml()}
+  </div>
+</body>
+</html>
+  `.trim();
+
+  const text = `
+GAT VenueDesk — Cancellation Request Rejected
+============================================================
+Booking Reference: ${booking.bookingReference}
+Status: CONFIRMED (Active)
+Venue: ${venue.name}
+Date & Slot: ${booking.bookingDate} (${slotText})
+Department: ${booking.branch}
+Event Title: ${booking.purpose.title}
+${departmentReason ? `Department Requested Reason: ${departmentReason}\n` : ''}
+Admin Rejection Remarks: ${adminRemarks}
+Reviewed By: ${rejectedByUsername || 'Central Administration'}
+
+NOTICE: Your booking remains CONFIRMED and active on the campus schedule.
 Global Academy of Technology, Bengaluru
   `.trim();
 

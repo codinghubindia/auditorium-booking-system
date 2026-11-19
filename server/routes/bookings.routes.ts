@@ -8,6 +8,9 @@ import { logAuditEvent } from '../lib/audit.js';
 import {
   sendBookingConfirmationNotification,
   sendBookingCancellationNotification,
+  sendAdminCancellationRequestAlert,
+  sendBookingCancellationApprovalNotification,
+  sendBookingCancellationRejectionNotification,
 } from '../lib/mailer.js';
 
 const router = Router();
@@ -624,14 +627,14 @@ router.patch('/:id/request-cancellation', requireAuth, async (req: Request, res:
       }
     );
 
-    // Asynchronously notify campus administrators
+    // Asynchronously notify campus administrators of pending cancellation request (department user is NOT sent cancellation email)
     (async () => {
       try {
         const venue = await db.collection('venues').findOne({ _id: booking.venueId });
-        sendBookingCancellationNotification(
+        sendAdminCancellationRequestAlert(
           booking,
           venue || { name: 'Institutional Venue' },
-          `Cancellation Requested: ${reason.trim()}`,
+          reason.trim(),
           req.user?.username
         );
       } catch {}
@@ -712,11 +715,11 @@ router.patch(
         }
       );
 
-      // Asynchronous cancellation email dispatch to department
+      // Asynchronous cancellation approval email dispatch to department with reasons
       (async () => {
         try {
           const venue = await db.collection('venues').findOne({ _id: booking.venueId });
-          sendBookingCancellationNotification(
+          sendBookingCancellationApprovalNotification(
             booking,
             venue || { name: 'Institutional Venue' },
             finalReason,
@@ -816,6 +819,20 @@ router.patch(
           rejectedByUsername: req.user!.username,
         },
       });
+
+      // Asynchronous rejection email dispatch to department organizer with reasons
+      (async () => {
+        try {
+          const venue = await db.collection('venues').findOne({ _id: booking.venueId });
+          sendBookingCancellationRejectionNotification(
+            booking,
+            venue || { name: 'Institutional Venue' },
+            adminRemarks.trim(),
+            booking.cancellationRequest?.reason,
+            req.user?.username
+          );
+        } catch {}
+      })();
 
       res.status(200).json({
         success: true,
