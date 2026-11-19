@@ -88,6 +88,27 @@ export interface BookingPurpose {
   description: string;
 }
 
+export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'CANCELLATION_REQUESTED';
+
+export interface DocumentAttachment {
+  originalName: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  url: string;
+  uploadedAt?: string;
+}
+
+export interface CancellationRequest {
+  reason: string;
+  requestedAt: string;
+  requestedBy: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  adminRemarks?: string | null;
+  processedAt?: string | null;
+  processedBy?: string | null;
+}
+
 export interface Booking {
   id: string;
   bookingReference: string;
@@ -99,7 +120,9 @@ export interface Booking {
   contactPhone?: string;
   contactEmail?: string;
   purpose: BookingPurpose;
-  status: 'CONFIRMED' | 'CANCELLED';
+  documentAttachment?: DocumentAttachment | null;
+  status: BookingStatus;
+  cancellationRequest?: CancellationRequest | null;
   venue: {
     id: string;
     name: string;

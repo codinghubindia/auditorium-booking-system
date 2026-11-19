@@ -178,7 +178,7 @@ export function getBookingConfirmationEmail(booking: BookingEmailData, venue: Ve
   text: string;
 } {
   const slotText = getSlotLabel(booking.slotId, booking.slotIds);
-  const subject = `[Confirmed] Venue Reservation: ${venue.name} (${booking.bookingReference})`;
+  const subject = `[Confirmed] Venue Booking: ${venue.name} (${booking.bookingReference})`;
 
   const html = `
 <!DOCTYPE html>
@@ -192,7 +192,7 @@ export function getBookingConfirmationEmail(booking: BookingEmailData, venue: Ve
 <body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
   <div class="email-container" style="max-width: 620px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 8px 30px rgba(0, 48, 135, 0.08); overflow: hidden; border: 1px solid #cbd5e1;">
 
-    ${getHeaderHtml('Official Institutional Venue Reservation')}
+    ${getHeaderHtml('Official Institutional Venue Booking')}
 
     <div class="body-content" style="padding: 28px 24px;">
 
@@ -213,7 +213,7 @@ export function getBookingConfirmationEmail(booking: BookingEmailData, venue: Ve
                   </svg>
                 </td>
                 <td style="font-size: 11px; font-weight: 800; color: #065f46; letter-spacing: 1.2px; text-transform: uppercase; font-family: monospace;">
-                  RESERVATION CONFIRMED &bull; CALENDAR LOGGED
+                  BOOKING CONFIRMED &bull; CALENDAR LOGGED
                 </td>
               </tr>
             </table>
@@ -226,10 +226,10 @@ export function getBookingConfirmationEmail(booking: BookingEmailData, venue: Ve
         Dear ${booking.bookedBy},
       </h2>
       <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 22px 0;">
-        Your venue reservation for <strong>${venue.name}</strong> has been officially confirmed on GAT VenueDesk. The required operational slots have been secured and logged into the campus master schedule.
+        Your venue booking for <strong>${venue.name}</strong> has been officially confirmed on GAT VenueDesk. The required operational slots have been secured and logged into the campus master schedule.
       </p>
 
-      <!-- ── VIP Institutional Reservation Ticket Card ── -->
+      <!-- ── VIP Institutional Booking Ticket Card ── -->
       <div class="floating-box" style="background: #ffffff; border: 2px solid #e2e8f0; border-radius: 14px; overflow: hidden; margin-bottom: 24px; box-shadow: 0 4px 16px rgba(0, 48, 135, 0.05);">
 
         <!-- Ticket Header (Ref Code & Department) -->
@@ -262,7 +262,7 @@ export function getBookingConfirmationEmail(booking: BookingEmailData, venue: Ve
               </td>
             </tr>
             <tr>
-              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Reservation Date:</td>
+              <td style="padding: 7px 0; color: #64748b; font-weight: 600;">Booking Date:</td>
               <td style="padding: 7px 0; color: #0f172a; font-weight: 700; font-family: monospace;">
                 ${booking.bookingDate}
               </td>
@@ -310,7 +310,7 @@ export function getBookingConfirmationEmail(booking: BookingEmailData, venue: Ve
               📅 Official Calendar Invite (.ics) Attached
             </div>
             <div style="font-size: 12px; color: #1e3a8a; line-height: 1.5;">
-              Open or download the attached <strong>${booking.bookingReference}.ics</strong> file on your device to instantly synchronize this reservation with Google Calendar, Microsoft Outlook, or Apple Calendar.
+              Open or download the attached <strong>${booking.bookingReference}.ics</strong> file on your device to instantly synchronize this booking with Google Calendar, Microsoft Outlook, or Apple Calendar.
             </div>
           </td>
         </tr>
@@ -333,7 +333,7 @@ GAT VenueDesk — Booking Confirmed
 ============================================================
 Booking Reference: ${booking.bookingReference}
 Venue: ${venue.name}
-Reservation Date: ${booking.bookingDate}
+Booking Date: ${booking.bookingDate}
 Time Window: ${slotText}
 Department: ${booking.branch}
 Faculty In-Charge: ${booking.bookedBy} (${booking.contactEmail || 'N/A'})
@@ -357,7 +357,7 @@ export function getBookingCancellationEmail(
   cancelledByUsername?: string
 ): { subject: string; html: string; text: string } {
   const slotText = getSlotLabel(booking.slotId, booking.slotIds);
-  const subject = `[Cancelled] Venue Reservation Released: ${venue.name} (${booking.bookingReference})`;
+  const subject = `[Cancelled] Venue Booking Released: ${venue.name} (${booking.bookingReference})`;
 
   const html = `
 <!DOCTYPE html>
@@ -391,7 +391,7 @@ export function getBookingCancellationEmail(
                   </svg>
                 </td>
                 <td style="font-size: 11px; font-weight: 800; color: #991b1b; letter-spacing: 1.2px; text-transform: uppercase; font-family: monospace;">
-                  RESERVATION CANCELLED &bull; SLOT RELEASED
+                  BOOKING CANCELLED &bull; SLOT RELEASED
                 </td>
               </tr>
             </table>
@@ -404,7 +404,7 @@ export function getBookingCancellationEmail(
         Dear ${booking.bookedBy},
       </h2>
       <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 22px 0;">
-        Please be informed that the venue reservation for <strong>${venue.name}</strong> on <strong>${booking.bookingDate}</strong> has been cancelled and the slot has been returned to the campus availability matrix.
+        Please be informed that the venue booking for <strong>${venue.name}</strong> on <strong>${booking.bookingDate}</strong> has been cancelled and the slot has been returned to the campus availability matrix.
       </p>
 
       <!-- Ticket Card Breakdown -->
@@ -498,7 +498,7 @@ Global Academy of Technology, Bengaluru
 }
 
 /**
- * 3. Administrative Alert Email (Sent to campus admins on new reservations)
+ * 3. Administrative Alert Email (Sent to campus admins on new bookings)
  */
 export function getAdminAlertEmail(booking: BookingEmailData, venue: VenueEmailData): {
   subject: string;
@@ -506,7 +506,7 @@ export function getAdminAlertEmail(booking: BookingEmailData, venue: VenueEmailD
   text: string;
 } {
   const slotText = getSlotLabel(booking.slotId, booking.slotIds);
-  const subject = `[Admin Alert] New Reservation: ${venue.name} by ${booking.branch} (${booking.bookingReference})`;
+  const subject = `[Admin Alert] New Booking: ${venue.name} by ${booking.branch} (${booking.bookingReference})`;
 
   const html = `
 <!DOCTYPE html>
@@ -549,7 +549,7 @@ export function getAdminAlertEmail(booking: BookingEmailData, venue: VenueEmailD
       </table>
 
       <h2 style="color: #003087; font-size: 19px; font-weight: 800; margin: 0 0 10px 0;">
-        New Venue Reservation Placed
+        New Venue Booking Placed
       </h2>
       <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 20px 0;">
         A new booking has been confirmed on GAT VenueDesk with the following schedule details:
@@ -601,7 +601,7 @@ export function getAdminAlertEmail(booking: BookingEmailData, venue: VenueEmailD
   `.trim();
 
   const text = `
-GAT VenueDesk — Admin Alert: New Reservation
+GAT VenueDesk — Admin Alert: New Booking
 ============================================================
 Reference: ${booking.bookingReference}
 Facility: ${venue.name}
@@ -625,7 +625,7 @@ export function getAdminCancellationAlertEmail(
   cancelledBy?: string
 ): { subject: string; html: string; text: string } {
   const slotText = getSlotLabel(booking.slotId, booking.slotIds);
-  const subject = `[Admin Alert] Reservation Cancelled: ${venue.name} (${booking.bookingReference})`;
+  const subject = `[Admin Alert] Booking Cancelled: ${venue.name} (${booking.bookingReference})`;
 
   const html = `
 <!DOCTYPE html>
@@ -668,10 +668,10 @@ export function getAdminCancellationAlertEmail(
       </table>
 
       <h2 style="color: #991b1b; font-size: 19px; font-weight: 800; margin: 0 0 10px 0;">
-        Reservation Cancelled &amp; Slot Released
+        Booking Cancelled &amp; Slot Released
       </h2>
       <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 20px 0;">
-        A venue reservation on GAT VenueDesk has been cancelled. The time slot is now marked available in the schedule:
+        A venue booking on GAT VenueDesk has been cancelled. The time slot is now marked available in the schedule:
       </p>
 
       <div style="background-color: #fff1f2; border: 1.5px solid #fecaca; border-radius: 12px; padding: 18px; margin-bottom: 22px;">
@@ -715,7 +715,7 @@ export function getAdminCancellationAlertEmail(
   `.trim();
 
   const text = `
-GAT VenueDesk — Admin Alert: Reservation Cancelled
+GAT VenueDesk — Admin Alert: Booking Cancelled
 ============================================================
 Ref: ${booking.bookingReference}
 Venue: ${venue.name}

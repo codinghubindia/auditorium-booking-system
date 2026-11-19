@@ -42,7 +42,7 @@ export const AvailabilityGrid: React.FC<AvailabilityGridProps> = ({
           </div>
           <h2 className="text-lg font-bold text-[#003087] tracking-tight">Campus Venue Schedule</h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Click any available slot to instantly reserve for your department.
+            Click any available slot to instantly book for your department.
           </p>
         </div>
 
@@ -172,7 +172,7 @@ export const AvailabilityGrid: React.FC<AvailabilityGridProps> = ({
                               <div className="pt-2 border-t border-[#D4A017]/30 space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-[10px] font-black uppercase tracking-wider text-[#D4A017]">
-                                    Your Reservation
+                                    Your Booking
                                   </span>
                                   <span className="text-[10px] font-mono font-bold text-[#003087] bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
                                     {slotBooking?.reference || venue.myBookings?.[slot.id]?.reference}
@@ -209,14 +209,14 @@ export const AvailabilityGrid: React.FC<AvailabilityGridProps> = ({
                                 </div>
                                 {!isPastDate && (
                                   <span className="text-[10px] font-bold text-white bg-[#003087] px-2.5 py-1 rounded-lg hover:bg-[#002570] transition-colors shadow-sm">
-                                    Reserve &rarr;
+                                    Book &rarr;
                                   </span>
                                 )}
                               </div>
                             ) : (
                               <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-[10px]">
                                 <span className="font-semibold text-slate-400 uppercase tracking-wider">Unavailable</span>
-                                <span className="font-mono text-slate-400">Reserved</span>
+                                <span className="font-mono text-slate-400">Booked</span>
                               </div>
                             )}
                           </div>
@@ -273,7 +273,7 @@ export const AvailabilityGrid: React.FC<AvailabilityGridProps> = ({
                   </div>
                   {b.isOwner && (
                     <div className="mt-1.5 text-[10px] font-black text-[#D4A017] uppercase tracking-wider">
-                      Your Department&apos;s Reservation
+                      Your Department&apos;s Booking
                     </div>
                   )}
                 </div>

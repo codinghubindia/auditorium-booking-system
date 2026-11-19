@@ -332,7 +332,7 @@ export const LoginPage: React.FC = () => {
               </div>
 
               <p className={`text-base xl:text-lg text-slate-600 leading-relaxed max-w-sm font-medium ${mounted ? 'anim-fade-up-d2' : 'opacity-0'}`}>
-                Centralized Auditorium &amp; Seminar Hall Reservation Infrastructure for the 10-Acre GAT Campus, Rajarajeshwari Nagar, Bengaluru.
+                Centralized Auditorium &amp; Seminar Hall Booking Infrastructure for the 10-Acre GAT Campus, Rajarajeshwari Nagar, Bengaluru.
               </p>
 
               {/* Stat strip */}
@@ -364,7 +364,7 @@ export const LoginPage: React.FC = () => {
           >
             <p className="text-xs font-black uppercase tracking-widest text-[#D4A017] font-mono">GAT · Venue Desk</p>
             <h2 className="text-3xl sm:text-4xl font-black text-[#003087] tracking-tight">Campus Venue Portal</h2>
-            <p className="text-sm text-slate-500">Centralized reservation system for all academic venues.</p>
+            <p className="text-sm text-slate-500">Centralized booking system for all academic venues.</p>
           </div>
 
           {/* Sign-in card */}

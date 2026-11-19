@@ -7,16 +7,17 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner.js';
 import { Modal } from '../../components/common/Modal.js';
 
 export const MyBookingsPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'UPCOMING' | 'PAST' | 'CANCELLED'>('UPCOMING');
+  const [activeTab, setActiveTab] = useState<'UPCOMING' | 'CANCELLATION_REQUESTED' | 'PAST' | 'CANCELLED'>('UPCOMING');
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Cancellation Modal
+  // Cancellation Request Modal
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Detail Modal
   const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -31,6 +32,8 @@ export const MyBookingsPage: React.FC = () => {
       if (activeTab === 'UPCOMING') {
         params.status = 'CONFIRMED';
         params.from = todayStr;
+      } else if (activeTab === 'CANCELLATION_REQUESTED') {
+        params.status = 'CANCELLATION_REQUESTED';
       } else if (activeTab === 'PAST') {
         params.status = 'CONFIRMED';
         params.before = todayStr;
@@ -55,15 +58,21 @@ export const MyBookingsPage: React.FC = () => {
     e.preventDefault();
     if (!bookingToCancel) return;
 
+    if (!cancelReason.trim() || cancelReason.trim().length < 10) {
+      setActionError('Please provide a genuine cancellation reason of at least 10 characters.');
+      return;
+    }
+
     setIsCancelling(true);
+    setActionError(null);
     try {
-      await bookingsApi.cancelBooking(bookingToCancel.id, cancelReason);
+      await bookingsApi.requestCancellation(bookingToCancel.id, cancelReason.trim());
       setCancelModalOpen(false);
       setBookingToCancel(null);
       setCancelReason('');
       fetchBookings();
     } catch (err: any) {
-      alert(err.message || 'Failed to cancel booking');
+      setActionError(err.message || 'Failed to submit cancellation request');
     } finally {
       setIsCancelling(false);
     }
@@ -80,7 +89,8 @@ export const MyBookingsPage: React.FC = () => {
   });
 
   const tabs = [
-    { key: 'UPCOMING' as const, label: 'Upcoming' },
+    { key: 'UPCOMING' as const, label: 'Upcoming Bookings' },
+    { key: 'CANCELLATION_REQUESTED' as const, label: 'Cancellation Requests' },
     { key: 'PAST' as const, label: 'Past Archive' },
     { key: 'CANCELLED' as const, label: 'Cancelled' },
   ];
@@ -98,10 +108,10 @@ export const MyBookingsPage: React.FC = () => {
             <span className="text-xs text-slate-400">&bull; Global Academy of Technology</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#003087] tracking-tight">
-            Reservation Records
+            Booking Records
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Historical and active venue reservations registered by your academic department.
+            Historical and active venue bookings registered by your academic department.
           </p>
         </div>
 
@@ -143,7 +153,7 @@ export const MyBookingsPage: React.FC = () => {
           </div>
         ) : filteredBookings.length === 0 ? (
           <div className="py-20 text-center text-slate-400 text-base font-medium">
-            No reservations found in this category.
+            No bookings found in this category.
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -171,6 +181,22 @@ export const MyBookingsPage: React.FC = () => {
                     <span>&bull;</span>
                     <span>Faculty: <strong className="text-slate-700">{b.bookedBy}</strong></span>
                   </div>
+
+                  {/* Pending Cancellation Alert */}
+                  {b.status === 'CANCELLATION_REQUESTED' && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1 mt-2">
+                      <span className="font-bold flex items-center gap-1.5 uppercase tracking-wider text-[10px] text-amber-800">
+                        <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                        Cancellation Request Pending Administrative Review:
+                      </span>
+                      <p className="italic text-amber-800">
+                        &ldquo;{b.cancellationRequest?.reason}&rdquo;
+                      </p>
+                      <span className="text-[10px] text-amber-600 block font-mono">
+                        Slot held on calendar until administrator approval or rejection
+                      </span>
+                    </div>
+                  )}
 
                   {/* Prominent Cancellation Reason directly visible to Booking Department */}
                   {b.status === 'CANCELLED' && (
@@ -210,16 +236,24 @@ export const MyBookingsPage: React.FC = () => {
                     View Details
                   </button>
 
-                  {activeTab === 'UPCOMING' && b.status === 'CONFIRMED' && (
+                  {b.status === 'CONFIRMED' && (
                     <button
                       onClick={() => {
                         setBookingToCancel(b);
+                        setCancelReason('');
+                        setActionError(null);
                         setCancelModalOpen(true);
                       }}
                       className="px-4 py-2 rounded-xl text-sm font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-all"
                     >
-                      Cancel Slot
+                      Request Cancellation
                     </button>
+                  )}
+
+                  {b.status === 'CANCELLATION_REQUESTED' && (
+                    <span className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 font-mono">
+                      Review Pending
+                    </span>
                   )}
                 </div>
               </div>
@@ -232,28 +266,35 @@ export const MyBookingsPage: React.FC = () => {
       <Modal
         isOpen={cancelModalOpen}
         onClose={() => setCancelModalOpen(false)}
-        title="Cancel Venue Reservation"
+        title="Request Booking Cancellation"
       >
         <form onSubmit={handleCancelSubmit} className="space-y-5 font-sans">
-          <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 space-y-1.5">
-            <p className="font-bold text-sm">Are you sure you want to cancel this reservation?</p>
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 space-y-1.5">
+            <p className="font-bold text-sm text-amber-900">Submit Cancellation Request to Administrator</p>
             <p className="leading-relaxed text-slate-600">
-              Cancelling will update reference{' '}
-              <strong className="font-mono text-[#003087]">{bookingToCancel?.bookingReference}</strong> to CANCELLED and
-              immediately release the slot for other campus faculties.
+              Department users must submit a formal cancellation request with a genuine reason for booking{' '}
+              <strong className="font-mono text-[#003087]">{bookingToCancel?.bookingReference}</strong>. The slot remains on hold until admin review.
             </p>
           </div>
 
+          {actionError && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+              {actionError}
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Cancellation Reason <span className="normal-case font-normal text-slate-400">(Optional)</span>
+              Genuine Reason for Cancellation <span className="text-rose-500">*</span>
             </label>
             <textarea
-              rows={2}
+              rows={3}
+              required
+              minLength={10}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border-2 border-slate-200 text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:border-[#003087] focus:ring-1 focus:ring-[#003087]/20 resize-none transition-colors"
-              placeholder="e.g. Schedule adjustment or speaker rescheduling"
+              placeholder="Provide a clear, genuine reason (min. 10 characters) e.g. Guest speaker cancelled / Event shifted online..."
             />
           </div>
 
@@ -263,14 +304,14 @@ export const MyBookingsPage: React.FC = () => {
               onClick={() => setCancelModalOpen(false)}
               className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors"
             >
-              Keep Reservation
+              Keep Booking
             </button>
             <button
               type="submit"
               disabled={isCancelling}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 transition-colors shadow-sm active:scale-95"
+              className="px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 transition-colors shadow-sm active:scale-95"
             >
-              {isCancelling ? 'Releasing...' : 'Release Slot'}
+              {isCancelling ? 'Submitting...' : 'Submit Cancellation Request'}
             </button>
           </div>
         </form>
@@ -280,7 +321,7 @@ export const MyBookingsPage: React.FC = () => {
       <Modal
         isOpen={detailModalOpen}
         onClose={() => setDetailModalOpen(false)}
-        title="Reservation Details"
+        title="Booking Details"
       >
         {selectedBooking && (
           <div className="space-y-4 text-xs font-sans">
@@ -289,13 +330,51 @@ export const MyBookingsPage: React.FC = () => {
               <StatusBadge status={selectedBooking.status} />
             </div>
 
+            {/* Pending Cancellation Alert Banner */}
+            {selectedBooking.status === 'CANCELLATION_REQUESTED' && (
+              <div className="p-4 rounded-xl bg-amber-50 border-2 border-amber-200 text-xs text-amber-900 space-y-2">
+                <div className="font-bold flex items-center justify-between gap-2 flex-wrap">
+                  <span className="flex items-center gap-1.5 text-amber-900 font-bold uppercase tracking-wider text-[11px]">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                    Cancellation Request Under Review
+                  </span>
+                  {selectedBooking.cancellationRequest?.requestedAt && (
+                    <span className="font-mono text-[10px] text-amber-700">
+                      Submitted: {formatDateIST(selectedBooking.cancellationRequest.requestedAt)}
+                    </span>
+                  )}
+                </div>
+                <div className="bg-white/90 rounded-xl p-3 border border-amber-200 shadow-2xs">
+                  <div className="font-bold text-amber-900 mb-0.5">Submitted Justification:</div>
+                  <div className="italic text-amber-800 text-sm leading-snug">
+                    &ldquo;{selectedBooking.cancellationRequest?.reason}&rdquo;
+                  </div>
+                </div>
+                <p className="text-[11px] text-amber-700 font-mono">
+                  The venue slot remains held until the administrator reviews and processes the request.
+                </p>
+              </div>
+            )}
+
+            {/* Rejection Remarks Banner if previously rejected */}
+            {selectedBooking.cancellationRequest?.status === 'REJECTED' && (
+              <div className="p-4 rounded-xl bg-blue-50 border-2 border-blue-200 text-xs text-blue-950 space-y-1.5">
+                <span className="font-bold text-blue-900 uppercase tracking-wider text-[10px] block">
+                  Administrator Rejection Remarks:
+                </span>
+                <p className="italic text-blue-900 bg-white/90 p-2.5 rounded-lg border border-blue-200">
+                  &ldquo;{selectedBooking.cancellationRequest.adminRemarks}&rdquo;
+                </p>
+              </div>
+            )}
+
             {/* Cancellation Details Banner */}
             {selectedBooking.status === 'CANCELLED' && (
               <div className="p-4 rounded-xl bg-rose-50 border-2 border-rose-200 text-xs text-rose-800 space-y-2">
                 <div className="font-bold flex items-center justify-between gap-2 flex-wrap">
                   <span className="flex items-center gap-1.5 text-rose-900 font-bold uppercase tracking-wider text-[11px]">
                     <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-                    Reservation Cancelled &amp; Slot Released
+                    Booking Cancelled &amp; Slot Released
                   </span>
                   {selectedBooking.cancelledAt && (
                     <span className="font-mono text-[11px] text-rose-600">
@@ -323,7 +402,7 @@ export const MyBookingsPage: React.FC = () => {
                 <span className="font-bold text-slate-800">{selectedBooking.venue?.name}</span>
               </div>
               <div className="flex justify-between p-3.5">
-                <span className="text-slate-500 font-medium">Reservation Date:</span>
+                <span className="text-slate-500 font-medium">Booking Date:</span>
                 <span className="font-bold text-slate-800">{formatDateIST(selectedBooking.bookingDate)}</span>
               </div>
               <div className="flex justify-between p-3.5">
@@ -355,6 +434,32 @@ export const MyBookingsPage: React.FC = () => {
                 <span className="font-bold text-slate-800 text-sm block mb-1">{selectedBooking.purpose?.title}</span>
                 <p className="text-slate-600 leading-relaxed">{selectedBooking.purpose?.description}</p>
               </div>
+
+              {/* Supporting Document Viewer Row */}
+              {selectedBooking.documentAttachment && (
+                <div className="flex items-center justify-between p-3.5 bg-slate-50/80">
+                  <div className="min-w-0 pr-3">
+                    <span className="text-slate-500 font-medium block text-[11px]">Supporting Document / Poster:</span>
+                    <span className="font-bold text-[#003087] text-xs truncate block font-mono">
+                      {selectedBooking.documentAttachment.originalName}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      {(selectedBooking.documentAttachment.size / (1024 * 1024)).toFixed(2)} MB &bull; {selectedBooking.documentAttachment.mimeType}
+                    </span>
+                  </div>
+                  <a
+                    href={selectedBooking.documentAttachment.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3.5 py-1.5 bg-[#003087] hover:bg-[#002570] text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 shrink-0 shadow-2xs border-b-2 border-[#D4A017]/40 active:scale-95"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                    </svg>
+                    <span>View Poster / Doc</span>
+                  </a>
+                </div>
+              )}
             </div>
 
             <div className="text-right pt-1">

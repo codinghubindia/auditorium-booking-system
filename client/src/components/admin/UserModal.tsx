@@ -147,7 +147,7 @@ export const UserModal: React.FC<UserModalProps> = ({
                 <span className={`w-2 h-2 rounded-full ${role === 'DEPARTMENT_USER' ? 'bg-[#003087]' : 'bg-slate-300'}`} />
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                Standard faculty account to reserve auditoriums for branch events.
+                Standard faculty account to book auditoriums for branch events.
               </p>
             </button>
 
@@ -190,7 +190,7 @@ export const UserModal: React.FC<UserModalProps> = ({
               ))}
             </select>
             <p className="text-[11px] text-slate-500 mt-1">
-              Reservations created by this user will be officially attributed to this department.
+              Bookings created by this user will be officially attributed to this department.
             </p>
           </div>
         )}
@@ -213,7 +213,7 @@ export const UserModal: React.FC<UserModalProps> = ({
                 </span>
                 <span className="text-[11px] text-slate-500">
                   {isActive
-                    ? 'User can authenticate and reserve campus venues.'
+                    ? 'User can authenticate and book campus venues.'
                     : 'Access is temporarily revoked. Authentication will be rejected.'}
                 </span>
               </div>

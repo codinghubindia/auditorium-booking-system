@@ -319,7 +319,7 @@ export const DepartmentsManagementPage: React.FC = () => {
           <p className="text-xs text-slate-600 leading-relaxed">
             Are you sure you want to permanently remove this academic department?
             <br />
-            <strong className="text-rose-600">Notice:</strong> Any user accounts assigned to this branch will be unlinked, and departments with active confirmed reservations cannot be deleted until those events conclude or are cancelled.
+            <strong className="text-rose-600">Notice:</strong> Any user accounts assigned to this branch will be unlinked, and departments with active confirmed bookings cannot be deleted until those events conclude or are cancelled.
           </p>
 
           <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">

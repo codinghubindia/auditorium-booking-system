@@ -12,6 +12,7 @@ client/dev-dist/
 
 # Local Backups & Temp Dumps
 client_backup/
+server/uploads/
 *.tmp
 *.temp
 

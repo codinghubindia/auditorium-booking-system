@@ -246,10 +246,10 @@ router.delete(
         return;
       }
 
-      // Check for active / confirmed reservations
+      // Check for active / confirmed bookings
       const activeBookingsCount = await db.collection('bookings').countDocuments({
         venueId: new ObjectId(id),
-        status: 'CONFIRMED',
+        status: { $in: ['CONFIRMED', 'CANCELLATION_REQUESTED'] },
       });
 
       if (activeBookingsCount > 0) {
@@ -257,7 +257,7 @@ router.delete(
           success: false,
           error: {
             code: 'CANNOT_DELETE_ACTIVE_VENUE',
-            message: `Cannot delete '${venue.name}' because it has ${activeBookingsCount} active confirmed reservation(s). Please cancel reservations or deactivate the venue instead.`,
+            message: `Cannot delete '${venue.name}' because it has ${activeBookingsCount} active confirmed booking(s). Please cancel bookings or deactivate the venue instead.`,
           },
         });
         return;

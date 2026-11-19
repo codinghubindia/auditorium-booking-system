@@ -381,7 +381,7 @@ export const UsersManagementPage: React.FC = () => {
           <p className="text-xs text-slate-600 leading-relaxed">
             Are you sure you want to permanently delete this user account?
             <br />
-            The user will immediately lose authentication access to GAT VenueDesk. Existing reservations made by this user remain attributed to their academic department.
+            The user will immediately lose authentication access to GAT VenueDesk. Existing bookings made by this user remain attributed to their academic department.
           </p>
 
           <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">

@@ -11,7 +11,7 @@ export const OfflineBanner: React.FC = () => {
     <div className="bg-amber-500 text-white px-4 py-2 text-sm font-medium flex items-center justify-center gap-2 shadow-sm sticky top-0 z-50">
       <WifiOff className="w-4 h-4 animate-pulse" />
       <span>
-        You are currently offline. Displayed availability may be outdated. Connect to the internet to reserve venues.
+        You are currently offline. Displayed availability may be outdated. Connect to the internet to book venues.
       </span>
     </div>
   );

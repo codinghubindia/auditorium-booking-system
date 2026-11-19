@@ -180,7 +180,7 @@ export const PwaInstallBanner: React.FC = () => {
           <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 leading-snug">
             {isIos
               ? 'Add to your Home Screen for instant 1-tap campus venue booking.'
-              : 'Install on your device for fast offline-ready venue reservations.'}
+              : 'Install on your device for fast offline-ready venue bookings.'}
           </p>
 
           <div className="mt-3 flex items-center gap-2">

@@ -29,6 +29,14 @@ export const MasterBookingsPage: React.FC = () => {
   const [cancelReason, setCancelReason] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
 
+  // Cancellation Review Modal (for requests raised by departments)
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [bookingToReview, setBookingToReview] = useState<Booking | null>(null);
+  const [adminRemarks, setAdminRemarks] = useState('');
+  const [isApproving, setIsApproving] = useState(false);
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+
   // Detail Modal
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
@@ -48,6 +56,10 @@ export const MasterBookingsPage: React.FC = () => {
   const [bookEmail, setBookEmail] = useState('');
   const [bookTitle, setBookTitle] = useState('');
   const [bookDescription, setBookDescription] = useState('');
+  const [adminBookFile, setAdminBookFile] = useState<File | null>(null);
+  const [adminFilePreview, setAdminFilePreview] = useState<string | null>(null);
+  const [isAdminDragging, setIsAdminDragging] = useState(false);
+  const adminFileInputRef = React.useRef<HTMLInputElement>(null);
   const [bookError, setBookError] = useState<string | null>(null);
   const [isBookingSubmitting, setIsBookingSubmitting] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
@@ -137,7 +149,11 @@ export const MasterBookingsPage: React.FC = () => {
       return;
     }
     if (selectedAdminSlots.length === 0) {
-      setBookError('Please select at least one time slot to reserve.');
+      setBookError('Please select at least one time slot to book.');
+      return;
+    }
+    if (!adminBookFile) {
+      setBookError('Supporting event document or official poster is mandatory.');
       return;
     }
 
@@ -145,6 +161,7 @@ export const MasterBookingsPage: React.FC = () => {
     setIsBookingSubmitting(true);
 
     try {
+      const uploadedDoc = await bookingsApi.uploadDocument(adminBookFile, bookBranch || 'ADMIN');
       const isAllDay = selectedAdminSlots.length === 3;
       const payload = {
         venueId: bookVenueId,
@@ -160,6 +177,7 @@ export const MasterBookingsPage: React.FC = () => {
           title: bookTitle.trim(),
           description: bookDescription.trim(),
         },
+        documentAttachment: uploadedDoc,
       };
 
       const result = await bookingsApi.createBooking(payload as any);
@@ -168,13 +186,13 @@ export const MasterBookingsPage: React.FC = () => {
         isReassigning
           ? `Slot successfully reassigned to ${bookFaculty} (${result.bookingReference})`
           : isAllDay
-          ? `Full-day reservation confirmed across all operational slots (${result.bookingReference})`
-          : `Reservation confirmed successfully (${result.bookingReference})`
+          ? `Full-day booking confirmed across all operational slots (${result.bookingReference})`
+          : `Booking confirmed successfully (${result.bookingReference})`
       );
       setTimeout(() => setSuccessToast(null), 5000);
       fetchBookings();
     } catch (err: any) {
-      setBookError(err.message || 'Failed to complete venue reservation. Please check for scheduling conflicts.');
+      setBookError(err.message || 'Failed to complete venue booking. Please check for scheduling conflicts.');
     } finally {
       setIsBookingSubmitting(false);
     }
@@ -190,7 +208,7 @@ export const MasterBookingsPage: React.FC = () => {
       setCancelModalOpen(false);
       setBookingToCancel(null);
       setCancelReason('');
-      setSuccessToast('Reservation successfully revoked. The slot has been released for reassignment.');
+      setSuccessToast('Booking successfully revoked. The slot has been released for reassignment.');
       setTimeout(() => setSuccessToast(null), 5000);
       fetchBookings();
     } catch (err: any) {
@@ -242,7 +260,7 @@ export const MasterBookingsPage: React.FC = () => {
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#003087] tracking-tight">
-            Master Reservations Registry
+            Master Bookings Registry
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Institutional scheduling directory &bull; Book full-day campus events, manage slots, and reassign released venues.
@@ -366,6 +384,7 @@ export const MasterBookingsPage: React.FC = () => {
             >
               <option value="">All Statuses</option>
               <option value="CONFIRMED">CONFIRMED</option>
+              <option value="CANCELLATION_REQUESTED">CANCELLATION REQUESTS (Pending Review)</option>
               <option value="CANCELLED">CANCELLED (Released)</option>
             </select>
           </div>
@@ -377,11 +396,11 @@ export const MasterBookingsPage: React.FC = () => {
         {isLoading ? (
           <div className="py-24 text-center">
             <LoadingSpinner size="lg" />
-            <div className="text-xs text-slate-400 mt-2 font-medium">Loading reservation records...</div>
+            <div className="text-xs text-slate-400 mt-2 font-medium">Loading booking records...</div>
           </div>
         ) : bookings.length === 0 ? (
           <div className="py-16 text-center text-slate-400 text-xs font-medium space-y-2">
-            <div>No reservations found matching the selected criteria.</div>
+            <div>No bookings found matching the selected criteria.</div>
             {hasActiveFilters && (
               <button
                 onClick={handleResetFilters}
@@ -452,7 +471,19 @@ export const MasterBookingsPage: React.FC = () => {
                             View
                           </button>
 
-                          {b.status === 'CONFIRMED' ? (
+                          {b.status === 'CANCELLATION_REQUESTED' ? (
+                            <button
+                              onClick={() => {
+                                setBookingToReview(b);
+                                setAdminRemarks('');
+                                setReviewError(null);
+                                setReviewModalOpen(true);
+                              }}
+                              className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold transition-colors shadow-xs"
+                            >
+                              Review Request
+                            </button>
+                          ) : b.status === 'CONFIRMED' ? (
                             <button
                               onClick={() => {
                                 setBookingToCancel(b);
@@ -519,7 +550,19 @@ export const MasterBookingsPage: React.FC = () => {
                     >
                       View Details
                     </button>
-                    {b.status === 'CONFIRMED' ? (
+                    {b.status === 'CANCELLATION_REQUESTED' ? (
+                      <button
+                        onClick={() => {
+                          setBookingToReview(b);
+                          setAdminRemarks('');
+                          setReviewError(null);
+                          setReviewModalOpen(true);
+                        }}
+                        className="py-1.5 px-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold transition-colors shadow-xs"
+                      >
+                        Review Request
+                      </button>
+                    ) : b.status === 'CONFIRMED' ? (
                       <button
                         onClick={() => {
                           setBookingToCancel(b);
@@ -571,7 +614,7 @@ export const MasterBookingsPage: React.FC = () => {
       <Modal
         isOpen={bookModalOpen}
         onClose={() => setBookModalOpen(false)}
-        title={isReassigning ? 'Reassign Released Venue Slot' : 'Central Admin Venue Reservation'}
+        title={isReassigning ? 'Reassign Released Venue Slot' : 'Central Admin Venue Booking'}
         maxWidth="xl"
       >
         <form onSubmit={handleAdminBookSubmit} className="space-y-4 font-sans max-h-[calc(85vh-8rem)] overflow-y-auto pr-1">
@@ -618,7 +661,7 @@ export const MasterBookingsPage: React.FC = () => {
             {/* Date Selector */}
             <div>
               <label className="block text-xs font-black text-slate-600 uppercase tracking-widest mb-1 font-mono">
-                Reservation Date <span className="text-rose-500">*</span>
+                Booking Date <span className="text-rose-500">*</span>
               </label>
               <input
                 type="date"
@@ -637,7 +680,7 @@ export const MasterBookingsPage: React.FC = () => {
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs font-black text-slate-600 uppercase tracking-widest font-mono">
-                Reservation Window(s) <span className="text-rose-500">*</span>
+                Booking Window(s) <span className="text-rose-500">*</span>
               </label>
               <span className="text-[10px] font-mono text-[#003087] font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
                 {selectedAdminSlots.length} slot{selectedAdminSlots.length > 1 ? 's' : ''} selected
@@ -836,6 +879,149 @@ export const MasterBookingsPage: React.FC = () => {
             />
           </div>
 
+          {/* Mandatory Supporting Document / Event Poster Upload */}
+          <div>
+            <label className="block text-xs font-black text-slate-600 uppercase tracking-widest mb-1.5 font-mono">
+              Supporting Document / Event Poster <span className="text-rose-500">*</span>
+            </label>
+            <p className="text-[11px] text-slate-500 mb-2">
+              Attach the approved event poster or administrative approval circular (PNG, JPG, WEBP, or PDF up to 10 MB).
+            </p>
+
+            {!adminBookFile ? (
+              <div
+                onClick={() => adminFileInputRef.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsAdminDragging(true);
+                }}
+                onDragLeave={() => setIsAdminDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsAdminDragging(false);
+                  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    const f = e.dataTransfer.files[0];
+                    if (f.size > 10 * 1024 * 1024) {
+                      setBookError('File exceeds 10 MB limit.');
+                      return;
+                    }
+                    setAdminBookFile(f);
+                    setBookError(null);
+                    if (f.type.startsWith('image/')) {
+                      setAdminFilePreview(URL.createObjectURL(f));
+                    }
+                  }
+                }}
+                className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-all ${
+                  isAdminDragging
+                    ? 'border-[#003087] bg-blue-50/70'
+                    : 'border-slate-300 hover:border-[#003087] bg-slate-50 hover:bg-slate-100/70'
+                }`}
+              >
+                <input
+                  ref={adminFileInputRef}
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      const f = e.target.files[0];
+                      if (f.size > 10 * 1024 * 1024) {
+                        setBookError('File exceeds 10 MB limit.');
+                        return;
+                      }
+                      setAdminBookFile(f);
+                      setBookError(null);
+                      if (f.type.startsWith('image/')) {
+                        setAdminFilePreview(URL.createObjectURL(f));
+                      }
+                    }
+                  }}
+                />
+                <div className="flex flex-col items-center gap-1.5">
+                  <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#003087]">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-[#003087] hover:underline">Click to upload document</span>
+                    <span className="text-xs text-slate-500"> or drag and drop</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    PNG, JPG, WEBP, or PDF • Max 10 MB • Department-wise structured archive
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between p-3 rounded-xl border-2 border-blue-200 bg-blue-50/50">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {adminFilePreview ? (
+                    <img
+                      src={adminFilePreview}
+                      alt="Preview"
+                      className="w-10 h-10 object-cover rounded-lg border border-slate-200 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-lg bg-rose-100 border border-rose-200 text-rose-700 font-bold flex items-center justify-center text-xs shrink-0 font-mono">
+                      PDF
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">{adminBookFile.name}</p>
+                    <p className="text-[10px] text-slate-500 font-mono">
+                      {(adminBookFile.size / (1024 * 1024)).toFixed(2)} MB • Ready for department archive
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => adminFileInputRef.current?.click()}
+                    className="px-2 py-1 text-xs font-medium text-[#003087] hover:bg-blue-100/60 rounded-lg transition-colors"
+                  >
+                    Change
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (adminFilePreview) URL.revokeObjectURL(adminFilePreview);
+                      setAdminBookFile(null);
+                      setAdminFilePreview(null);
+                      if (adminFileInputRef.current) adminFileInputRef.current.value = '';
+                    }}
+                    className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                  <input
+                    ref={adminFileInputRef}
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        const f = e.target.files[0];
+                        if (f.size > 10 * 1024 * 1024) {
+                          setBookError('File exceeds 10 MB limit.');
+                          return;
+                        }
+                        setAdminBookFile(f);
+                        setBookError(null);
+                        if (f.type.startsWith('image/')) {
+                          setAdminFilePreview(URL.createObjectURL(f));
+                        }
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Responsive Action Buttons */}
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-3 border-t border-slate-200">
             <button
@@ -847,7 +1033,7 @@ export const MasterBookingsPage: React.FC = () => {
             </button>
             <button
               type="submit"
-              disabled={isBookingSubmitting || selectedAdminSlots.length === 0}
+              disabled={isBookingSubmitting || selectedAdminSlots.length === 0 || !adminBookFile}
               className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-[#003087] hover:bg-[#002570] border-b-2 border-[#D4A017]/50 disabled:opacity-50 transition-all shadow-md active:scale-95 text-center"
             >
               {isBookingSubmitting
@@ -855,10 +1041,10 @@ export const MasterBookingsPage: React.FC = () => {
                 : isReassigning
                 ? 'Confirm Reassignment'
                 : selectedAdminSlots.length === 3
-                ? 'Confirm Full Day Reservation'
+                ? 'Confirm Full Day Booking'
                 : selectedAdminSlots.length > 1
-                ? `Confirm & Reserve ${selectedAdminSlots.length} Slots`
-                : 'Confirm Reservation'}
+                ? `Confirm & Book ${selectedAdminSlots.length} Slots`
+                : 'Confirm Booking'}
             </button>
           </div>
         </form>
@@ -917,7 +1103,7 @@ export const MasterBookingsPage: React.FC = () => {
       <Modal
         isOpen={detailModalOpen}
         onClose={() => setDetailModalOpen(false)}
-        title="Reservation Details"
+        title="Booking Details"
         maxWidth="lg"
       >
         {selectedBooking && (
@@ -927,7 +1113,44 @@ export const MasterBookingsPage: React.FC = () => {
               <StatusBadge status={selectedBooking.status} />
             </div>
 
-            {/* Prominent Cancellation Details Banner (Requirement 2) */}
+            {/* Pending Cancellation Review Prompt Banner */}
+            {selectedBooking.status === 'CANCELLATION_REQUESTED' && (
+              <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200 text-xs text-amber-900 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5 text-[11px]">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                    Cancellation Request Pending Administrative Action
+                  </span>
+                  {selectedBooking.cancellationRequest?.requestedAt && (
+                    <span className="font-mono text-[10px] text-amber-700">
+                      {formatDateIST(selectedBooking.cancellationRequest.requestedAt)}
+                    </span>
+                  )}
+                </div>
+                <div className="bg-white/90 p-3 rounded-xl border border-amber-200">
+                  <span className="font-bold text-amber-900 block mb-0.5">Submitted Justification:</span>
+                  <p className="italic text-amber-800 text-xs leading-relaxed">
+                    &ldquo;{selectedBooking.cancellationRequest?.reason}&rdquo;
+                  </p>
+                </div>
+                <div className="pt-2 border-t border-amber-200/80 flex justify-end">
+                  <button
+                    onClick={() => {
+                      setDetailModalOpen(false);
+                      setBookingToReview(selectedBooking);
+                      setAdminRemarks('');
+                      setReviewError(null);
+                      setReviewModalOpen(true);
+                    }}
+                    className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs uppercase tracking-wider shadow-sm transition-all"
+                  >
+                    Process Cancellation Request &rarr;
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Prominent Cancellation Details Banner */}
             {selectedBooking.status === 'CANCELLED' && (
               <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 text-xs text-rose-800 space-y-2">
                 <div className="flex items-center justify-between">
@@ -971,7 +1194,7 @@ export const MasterBookingsPage: React.FC = () => {
                 <span className="font-bold text-slate-800">{selectedBooking.venue?.name}</span>
               </div>
               <div className="flex justify-between p-3.5">
-                <span className="text-slate-500">Reservation Date:</span>
+                <span className="text-slate-500">Booking Date:</span>
                 <span className="font-bold text-slate-800">{formatDateIST(selectedBooking.bookingDate)}</span>
               </div>
               <div className="flex justify-between p-3.5">
@@ -995,6 +1218,32 @@ export const MasterBookingsPage: React.FC = () => {
                 <span className="font-bold text-slate-800 text-sm block mb-1">{selectedBooking.purpose?.title}</span>
                 <p className="text-slate-600 leading-relaxed">{selectedBooking.purpose?.description}</p>
               </div>
+
+              {/* Supporting Document / Poster Viewer */}
+              {selectedBooking.documentAttachment && (
+                <div className="flex items-center justify-between p-3.5 bg-slate-50/80">
+                  <div className="min-w-0 pr-3">
+                    <span className="text-slate-500 font-medium block text-[11px]">Supporting Document / Poster:</span>
+                    <span className="font-bold text-[#003087] text-xs truncate block font-mono">
+                      {selectedBooking.documentAttachment.originalName}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      {(selectedBooking.documentAttachment.size / (1024 * 1024)).toFixed(2)} MB &bull; {selectedBooking.documentAttachment.mimeType}
+                    </span>
+                  </div>
+                  <a
+                    href={selectedBooking.documentAttachment.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3.5 py-1.5 bg-[#003087] hover:bg-[#002570] text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 shrink-0 shadow-2xs border-b-2 border-[#D4A017]/40 active:scale-95"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                    </svg>
+                    <span>View File</span>
+                  </a>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-between pt-2">
@@ -1016,6 +1265,143 @@ export const MasterBookingsPage: React.FC = () => {
               >
                 Close
               </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ── Cancellation Review Modal (Super Admin Approves / Rejects) ── */}
+      <Modal
+        isOpen={reviewModalOpen}
+        onClose={() => setReviewModalOpen(false)}
+        title="Review Cancellation Request"
+        maxWidth="md"
+      >
+        {bookingToReview && (
+          <div className="space-y-4 text-xs font-sans">
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-mono font-bold text-sm text-[#003087]">
+                  {bookingToReview.bookingReference}
+                </span>
+                <span className="text-[10px] uppercase font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
+                  Pending Review
+                </span>
+              </div>
+              <p className="text-slate-700 text-xs">
+                Requested by <strong>{bookingToReview.bookedBy}</strong> ({bookingToReview.department?.name || bookingToReview.branch}) for <strong>{bookingToReview.venue?.name}</strong> on {formatDateIST(bookingToReview.bookingDate)}.
+              </p>
+            </div>
+
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-1.5">
+              <span className="text-[11px] font-black text-slate-600 uppercase tracking-widest block font-mono">
+                Department's Stated Reason:
+              </span>
+              <p className="text-slate-800 italic bg-white p-3 rounded-lg border border-slate-200 leading-relaxed text-xs">
+                &ldquo;{bookingToReview.cancellationRequest?.reason}&rdquo;
+              </p>
+            </div>
+
+            {bookingToReview.documentAttachment && (
+              <div className="flex items-center justify-between p-3 rounded-xl bg-blue-50/60 border border-blue-200">
+                <div className="min-w-0 pr-2">
+                  <span className="text-[10px] font-bold text-[#003087] uppercase tracking-wider block">
+                    Attached Supporting Poster / Document:
+                  </span>
+                  <span className="text-xs text-slate-700 font-mono truncate block">
+                    {bookingToReview.documentAttachment.originalName}
+                  </span>
+                </div>
+                <a
+                  href={bookingToReview.documentAttachment.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 bg-[#003087] hover:bg-[#002570] text-white text-xs font-bold rounded-lg transition-colors shrink-0"
+                >
+                  View Poster
+                </a>
+              </div>
+            )}
+
+            {reviewError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-semibold">
+                {reviewError}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-black text-slate-600 uppercase tracking-widest mb-1.5 font-mono">
+                Administrator Remarks <span className="text-rose-500 font-normal">(Required if rejecting)</span>
+              </label>
+              <textarea
+                rows={2}
+                value={adminRemarks}
+                onChange={(e) => setAdminRemarks(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border-2 border-slate-200 text-slate-800 text-xs focus:outline-none focus:border-[#003087] resize-none"
+                placeholder="e.g. Schedule approved for release / Rejection remarks explaining reason..."
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setReviewModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200"
+              >
+                Close
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isApproving || isRejecting}
+                  onClick={async () => {
+                    if (!adminRemarks.trim() || adminRemarks.trim().length < 5) {
+                      setReviewError('Please provide administrative remarks of at least 5 characters to reject.');
+                      return;
+                    }
+                    setIsRejecting(true);
+                    setReviewError(null);
+                    try {
+                      await bookingsApi.rejectCancellation(bookingToReview.id, adminRemarks.trim());
+                      setReviewModalOpen(false);
+                      setSuccessToast(`Cancellation request rejected. Booking ${bookingToReview.bookingReference} remains confirmed.`);
+                      setTimeout(() => setSuccessToast(null), 5000);
+                      fetchBookings();
+                    } catch (err: any) {
+                      setReviewError(err.message || 'Failed to reject cancellation request');
+                    } finally {
+                      setIsRejecting(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors"
+                >
+                  {isRejecting ? 'Rejecting...' : 'Reject Request'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isApproving || isRejecting}
+                  onClick={async () => {
+                    setIsApproving(true);
+                    setReviewError(null);
+                    try {
+                      await bookingsApi.approveCancellation(bookingToReview.id);
+                      setReviewModalOpen(false);
+                      setSuccessToast(`Cancellation approved. Booking ${bookingToReview.bookingReference} cancelled & slot released.`);
+                      setTimeout(() => setSuccessToast(null), 5000);
+                      fetchBookings();
+                    } catch (err: any) {
+                      setReviewError(err.message || 'Failed to approve cancellation');
+                    } finally {
+                      setIsApproving(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 border-b-2 border-emerald-800 transition-colors shadow-xs"
+                >
+                  {isApproving ? 'Approving...' : 'Approve & Release Slot'}
+                </button>
+              </div>
             </div>
           </div>
         )}

@@ -65,7 +65,7 @@ export const AvailabilityPage: React.FC = () => {
             <div className="text-sm">
               <span className="font-bold text-emerald-900">Booking Confirmed: </span>
               <span className="font-mono font-bold text-[#003087]">{successMsg.ref}</span>
-              <span className="text-emerald-700"> reserved at </span>
+              <span className="text-emerald-700"> booked at </span>
               <span className="font-semibold text-emerald-900">{successMsg.venue}</span>
               <span className="text-emerald-700">.</span>
             </div>
@@ -89,10 +89,10 @@ export const AvailabilityPage: React.FC = () => {
             <span className="text-xs text-slate-400">&bull; Global Academy of Technology</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#003087] tracking-tight">
-            Venue Availability &amp; Reservation
+            Venue Availability &amp; Booking
           </h1>
           <p className="text-sm text-slate-500 mt-1 max-w-2xl">
-            Real-time multi-venue scheduling grid. Click any active green slot to instantly reserve for your department.
+            Real-time multi-venue scheduling grid. Click any active green slot to instantly book for your department.
           </p>
         </div>
       </div>

@@ -253,7 +253,7 @@ router.delete('/departments/:id', async (req: Request, res: Response, next: Next
         success: false,
         error: {
           code: 'CANNOT_DELETE_ACTIVE_DEPARTMENT',
-          message: `Cannot delete department '${dept.name}' because it has ${activeBookingsCount} active confirmed reservation(s). Please cancel bookings or deactivate the department instead.`,
+          message: `Cannot delete department '${dept.name}' because it has ${activeBookingsCount} active confirmed booking(s). Please cancel bookings or deactivate the department instead.`,
         },
       });
       return;

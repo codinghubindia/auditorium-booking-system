@@ -56,7 +56,7 @@ export const AdminDashboardPage: React.FC = () => {
             Institutional System Overview
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Campus venue utilization, active departments, live reservations, and database health.
+            Campus venue utilization, active departments, live bookings, and database health.
           </p>
         </div>
 
@@ -161,7 +161,7 @@ export const AdminDashboardPage: React.FC = () => {
           <KpiCard
             title="Confirmed"
             value={summary?.confirmedBookings || 0}
-            subtitle="Valid active reservations"
+            subtitle="Valid active bookings"
           />
         </Link>
         <Link to="/admin/bookings" className="block transition-transform hover:scale-[1.02]">
@@ -187,7 +187,7 @@ export const AdminDashboardPage: React.FC = () => {
         </Link>
       </div>
 
-      {/* Grid: Demand Analytics & Master Upcoming Reservations */}
+      {/* Grid: Demand Analytics & Master Upcoming Bookings */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 anim-fade-up anim-fade-up-d3">
         {/* Venue Demand */}
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 space-y-4">
@@ -196,7 +196,7 @@ export const AdminDashboardPage: React.FC = () => {
               <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                 Venue Demand &amp; Utilization
               </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">Confirmed reservation volume</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Confirmed booking volume</p>
             </div>
             <Link to="/admin/venues" className="text-xs font-semibold text-[#003087] hover:text-[#002570]">
               Manage &rarr;
@@ -228,13 +228,13 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Immediate Upcoming Reservations */}
+        {/* Immediate Upcoming Bookings */}
         <div className="lg:col-span-2 bg-white border border-slate-200 shadow-sm rounded-2xl overflow-hidden flex flex-col justify-between">
           <div>
             <div className="p-6 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                  Immediate Upcoming Campus Reservations
+                  Immediate Upcoming Campus Bookings
                 </h2>
                 <p className="text-[11px] text-slate-500 mt-0.5">Earliest scheduled campus events</p>
               </div>
@@ -246,7 +246,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="p-6">
               {data?.upcomingBookings.length === 0 ? (
                 <div className="py-14 text-center text-xs text-slate-500">
-                  No upcoming reservations scheduled across campus facilities.
+                  No upcoming bookings scheduled across campus facilities.
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">

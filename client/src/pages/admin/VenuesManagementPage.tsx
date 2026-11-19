@@ -322,7 +322,7 @@ export const VenuesManagementPage: React.FC = () => {
           <p className="text-xs text-slate-600 leading-relaxed">
             Are you sure you want to permanently remove this facility?
             <br />
-            <strong className="text-rose-600">Constraint Rule:</strong> Venues with existing confirmed reservations cannot be deleted until those bookings are archived or cancelled.
+            <strong className="text-rose-600">Constraint Rule:</strong> Venues with existing confirmed bookings cannot be deleted until those bookings are archived or cancelled.
           </p>
 
           <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">

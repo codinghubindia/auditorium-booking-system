@@ -102,7 +102,7 @@ export const ReportsExportPage: React.FC = () => {
             Institutional Reports & Export
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Stream campus venue reservation archives directly into certified Excel (.xlsx) and CSV spreadsheets.
+            Stream campus venue booking archives directly into certified Excel (.xlsx) and CSV spreadsheets.
           </p>
         </div>
 
@@ -207,6 +207,7 @@ export const ReportsExportPage: React.FC = () => {
             >
               <option value="">All Statuses</option>
               <option value="CONFIRMED">CONFIRMED</option>
+              <option value="CANCELLATION_REQUESTED">CANCELLATION REQUESTED</option>
               <option value="CANCELLED">CANCELLED</option>
             </select>
           </div>
@@ -232,7 +233,7 @@ export const ReportsExportPage: React.FC = () => {
           </div>
         ) : records.length === 0 ? (
           <div className="py-16 text-center text-slate-400 text-xs font-medium">
-            No matching reservation records found for this query filter.
+            No matching booking records found for this query filter.
           </div>
         ) : (
           <>

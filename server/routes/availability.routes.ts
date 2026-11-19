@@ -28,11 +28,11 @@ router.get('/', requireAuth, async (req: Request, res: Response, next: NextFunct
       .sort({ name: 1 })
       .toArray();
 
-    // 2. Query all CONFIRMED bookings for the specified date with department details
+    // 2. Query all active bookings (CONFIRMED or CANCELLATION_REQUESTED) for the specified date
     const confirmedBookings = await db
       .collection('bookings')
       .aggregate([
-        { $match: { bookingDate: date, status: 'CONFIRMED' } },
+        { $match: { bookingDate: date, status: { $in: ['CONFIRMED', 'CANCELLATION_REQUESTED'] } } },
         {
           $lookup: {
             from: 'departments',

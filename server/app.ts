@@ -11,6 +11,7 @@ import bookingsRoutes from './routes/bookings.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import reportsRoutes from './routes/reports.routes.js';
 import storageRoutes from './routes/storage.routes.js';
+import uploadRoutes from './routes/upload.routes.js';
 import { errorHandler } from './middleware/error-handler.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -64,9 +65,17 @@ export function createApp(): Express {
   app.use('/api/venues', venuesRoutes);
   app.use('/api/availability', availabilityRoutes);
   app.use('/api/bookings', bookingsRoutes);
+  app.use('/api/upload', uploadRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/admin/reports', reportsRoutes);
   app.use('/api/admin', storageRoutes);
+
+  // Serve uploaded supporting documents (organized by department)
+  const uploadsPath = path.resolve(process.cwd(), 'server/uploads');
+  if (!fs.existsSync(uploadsPath)) {
+    fs.mkdirSync(uploadsPath, { recursive: true });
+  }
+  app.use('/uploads', express.static(uploadsPath));
 
   // Serve static assets if client build exists (Full-stack Render deployment support)
   const clientDistCandidates = [

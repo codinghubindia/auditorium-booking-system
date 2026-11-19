@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal } from '../common/Modal.js';
 import { SlotId, VenueAvailability, Booking } from '../../types/index.js';
 import { useAuth } from '../../context/AuthContext.js';
@@ -45,9 +45,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [contactEmail, setContactEmail] = useState('');
   const [purposeTitle, setPurposeTitle] = useState('');
   const [purposeDescription, setPurposeDescription] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isConflict, setIsConflict] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (slotId && slotId !== 'ALL_DAY') {
@@ -57,7 +61,40 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     }
   }, [slotId, isOpen]);
 
+  useEffect(() => {
+    return () => {
+      if (filePreview) URL.revokeObjectURL(filePreview);
+    };
+  }, [filePreview]);
+
   if (!venue || !slotId) return null;
+
+  const handleFileSelect = (file: File) => {
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMessage('Selected file exceeds maximum limit of 10 MB. Please upload a smaller file.');
+      return;
+    }
+    const validMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'application/pdf'];
+    if (!validMimes.includes(file.type.toLowerCase())) {
+      setErrorMessage('Invalid file format. Please upload a PNG, JPG, WEBP image or PDF document.');
+      return;
+    }
+    if (filePreview) URL.revokeObjectURL(filePreview);
+    setSelectedFile(file);
+    setErrorMessage(null);
+    if (file.type.startsWith('image/')) {
+      setFilePreview(URL.createObjectURL(file));
+    } else {
+      setFilePreview(null);
+    }
+  };
+
+  const handleRemoveFile = () => {
+    if (filePreview) URL.revokeObjectURL(filePreview);
+    setSelectedFile(null);
+    setFilePreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   const isSlotAvailable = (sId: OperationalSlot) => venue.availability[sId] === 'AVAILABLE';
   const availableSlots = SLOT_OPTIONS.filter((s) => isSlotAvailable(s.id));
@@ -103,17 +140,22 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isOffline) {
-      setErrorMessage('Network disconnected. Live internet connection required to confirm reservations.');
+      setErrorMessage('Network disconnected. Live internet connection required to confirm bookings.');
       return;
     }
 
     if (!contactEmail.trim() || !contactEmail.includes('@')) {
-      setErrorMessage('Valid official email address is required for reservation confirmation and calendar invites.');
+      setErrorMessage('Valid official email address is required for booking confirmation and calendar invites.');
       return;
     }
 
     if (selectedSlotIds.length === 0) {
-      setErrorMessage('Please select at least one time slot to reserve.');
+      setErrorMessage('Please select at least one time slot to book.');
+      return;
+    }
+
+    if (!selectedFile) {
+      setErrorMessage('Supporting event document or poster is mandatory. Please attach an approved file.');
       return;
     }
 
@@ -122,6 +164,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     setIsSubmitting(true);
 
     try {
+      // 1. Upload supporting file to department-wise local storage
+      const uploadedDoc = await bookingsApi.uploadDocument(selectedFile, branch);
+
+      // 2. Submit booking request with attachment
       const isAllDay = selectedSlotIds.length === 3;
       const created = await bookingsApi.createBooking({
         venueId: venue.id,
@@ -136,17 +182,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           title: purposeTitle,
           description: purposeDescription,
         },
+        documentAttachment: uploadedDoc,
       });
       onSuccess(created);
     } catch (err: any) {
       if (err.code === 'SLOT_ALREADY_BOOKED' || err.status === 409) {
         setIsConflict(true);
         setErrorMessage(
-          'Slot Conflict: One or more requested slots were just reserved by another department. Please choose an alternative slot or venue.'
+          'Slot Conflict: One or more requested slots were just booked by another department. Please choose an alternative slot or venue.'
         );
         onConflictRefresh();
       } else {
-        setErrorMessage(err.message || 'Failed to confirm reservation. Please try again.');
+        setErrorMessage(err.message || 'Failed to confirm booking. Please try again.');
       }
     } finally {
       setIsSubmitting(false);
@@ -154,18 +201,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Reserve Venue Slot" maxWidth="lg">
+    <Modal isOpen={isOpen} onClose={onClose} title="Book Venue Slot" maxWidth="lg">
       <form onSubmit={handleSubmit} className="space-y-5 font-sans">
 
-        {/* ── Reservation Summary Card ── */}
+        {/* ── Booking Summary Card ── */}
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2.5">
           <div className="text-[10px] font-black text-[#003087] uppercase tracking-widest mb-1 flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-[#003087]" />
-            Reservation Target
+            Booking Target
           </div>
           {[
             { label: 'Selected Venue', value: `${venue.name} (${venue.code})`, mono: false },
-            { label: 'Reservation Date', value: `${formatDateIST(bookingDate)}  —  ${bookingDate}`, mono: false },
+            { label: 'Booking Date', value: `${formatDateIST(bookingDate)}  —  ${bookingDate}`, mono: false },
             { label: 'Time Window', value: timeWindowDisplay, mono: true, gold: true },
             { label: 'Host Department', value: `${user?.department?.name || 'Department'} (${user?.department?.code})`, mono: false },
           ].map((row) => (
@@ -183,7 +230,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-xs font-black text-slate-700 uppercase tracking-widest font-mono">
-                Reserve Multiple Slots
+                Book Multiple Slots
               </span>
               <span className="text-[10px] font-mono text-[#003087] font-bold bg-blue-100/70 px-2 py-0.5 rounded-full">
                 {selectedSlotIds.length} slot{selectedSlotIds.length > 1 ? 's' : ''} selected
@@ -353,6 +400,118 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           />
         </div>
 
+        {/* ── Mandatory Supporting Document / Event Poster Upload ── */}
+        <div>
+          <label className="block text-xs font-black text-slate-600 uppercase tracking-widest mb-1.5 font-mono">
+            Supporting Document / Event Poster <span className="text-rose-500">*</span>
+          </label>
+          <p className="text-[11px] text-slate-500 mb-2.5">
+            Attach official circular, department approval, or event poster (PNG, JPG, WEBP, PDF up to 10 MB).
+          </p>
+
+          {!selectedFile ? (
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                  handleFileSelect(e.dataTransfer.files[0]);
+                }
+              }}
+              className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-all ${
+                isDragging
+                  ? 'border-[#003087] bg-blue-50/70 scale-[1.01]'
+                  : 'border-slate-300 hover:border-[#003087] bg-slate-50 hover:bg-slate-100/70'
+              }`}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files[0]) {
+                    handleFileSelect(e.target.files[0]);
+                  }
+                }}
+              />
+              <div className="flex flex-col items-center gap-2">
+                <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 shadow-2xs flex items-center justify-center text-[#003087]">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                  </svg>
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-[#003087] hover:underline">Click to upload document</span>
+                  <span className="text-xs text-slate-500"> or drag and drop</span>
+                </div>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  PNG, JPG, WEBP, or PDF • Max 10 MB • Department-wise structured archive
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between p-3.5 rounded-xl border-2 border-blue-200 bg-blue-50/50">
+              <div className="flex items-center gap-3 min-w-0">
+                {filePreview ? (
+                  <img
+                    src={filePreview}
+                    alt="Poster Preview"
+                    className="w-12 h-12 object-cover rounded-lg border border-slate-200 shrink-0 shadow-2xs"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-lg bg-rose-100 border border-rose-200 text-rose-700 font-bold flex items-center justify-center text-xs shrink-0 font-mono">
+                    PDF
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">{selectedFile.name}</p>
+                  <p className="text-[10px] text-slate-500 font-mono">
+                    {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • Ready for department archive
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-2.5 py-1 text-xs font-medium text-[#003087] hover:bg-blue-100/60 rounded-lg transition-colors"
+                >
+                  Change
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRemoveFile}
+                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                  title="Remove file"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      handleFileSelect(e.target.files[0]);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* ── Action Buttons ── */}
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
           <button
@@ -364,14 +523,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           </button>
           <button
             type="submit"
-            disabled={isSubmitting || isConflict || isOffline || selectedSlotIds.length === 0}
+            disabled={isSubmitting || isConflict || isOffline || selectedSlotIds.length === 0 || !selectedFile}
             className="px-6 py-2.5 rounded-xl text-sm font-bold uppercase tracking-wider text-white bg-[#003087] hover:bg-[#002570] border-b-2 border-[#D4A017]/50 disabled:opacity-50 shadow-md active:scale-[0.99] transition-all"
           >
             {isSubmitting
               ? 'Confirming...'
               : selectedSlotIds.length > 1
-              ? `Confirm & Reserve ${selectedSlotIds.length} Slots`
-              : 'Confirm & Reserve Slot'}
+              ? `Confirm & Book ${selectedSlotIds.length} Slots`
+              : 'Confirm & Book Slot'}
           </button>
         </div>
       </form>

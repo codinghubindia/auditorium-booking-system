@@ -119,7 +119,7 @@ export function generateIcsCalendarInvite(
       `Time Slot: ${slotLabel}\n` +
       `Booked By: ${booking.bookedBy} (${booking.branch})\n` +
       `Purpose: ${booking.purpose.description}\n\n` +
-      `Campus Venue Reservation Portal — Global Academy of Technology`
+      `Campus Venue Booking Portal — Global Academy of Technology`
   );
 
   const icsLines = [

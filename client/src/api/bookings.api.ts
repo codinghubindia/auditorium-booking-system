@@ -1,5 +1,7 @@
 import { apiClient } from './client.js';
-import { Booking } from '../types/index.js';
+import { Booking, DocumentAttachment } from '../types/index.js';
+
+const BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 export interface CreateBookingInput {
   venueId: string;
@@ -15,6 +17,7 @@ export interface CreateBookingInput {
     title: string;
     description: string;
   };
+  documentAttachment: DocumentAttachment;
 }
 
 export interface BookingsResponse {
@@ -28,6 +31,34 @@ export interface BookingsResponse {
 }
 
 export const bookingsApi = {
+  uploadDocument: async (file: File, deptCode?: string): Promise<DocumentAttachment> => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const url = `${BASE_URL.replace(/\/$/, '')}/upload/document${deptCode ? `?deptCode=${encodeURIComponent(deptCode)}` : ''}`;
+    const headers: Record<string, string> = {};
+    if (deptCode) {
+      headers['X-Department-Code'] = deptCode;
+    }
+    const token = localStorage.getItem('abs_token');
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      body: formData,
+      headers,
+      credentials: 'include',
+    });
+
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data?.error?.message || 'Failed to upload document. Please ensure valid PNG, JPG, or PDF file under 10 MB.');
+    }
+    return data.data;
+  },
+
   createBooking: async (input: CreateBookingInput): Promise<Booking> => {
     return apiClient<Booking>('/bookings', {
       method: 'POST',
@@ -58,6 +89,26 @@ export const bookingsApi = {
 
   getBookingById: async (id: string): Promise<Booking> => {
     return apiClient<Booking>(`/bookings/${id}`);
+  },
+
+  requestCancellation: async (id: string, reason: string): Promise<{ id: string; status: string }> => {
+    return apiClient<{ id: string; status: string }>(`/bookings/${id}/request-cancellation`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  approveCancellation: async (id: string): Promise<{ id: string; status: string }> => {
+    return apiClient<{ id: string; status: string }>(`/bookings/${id}/approve-cancellation`, {
+      method: 'PATCH',
+    });
+  },
+
+  rejectCancellation: async (id: string, adminRemarks: string): Promise<{ id: string; status: string }> => {
+    return apiClient<{ id: string; status: string }>(`/bookings/${id}/reject-cancellation`, {
+      method: 'PATCH',
+      body: JSON.stringify({ adminRemarks }),
+    });
   },
 
   cancelBooking: async (id: string, reason?: string): Promise<{ id: string; status: string }> => {

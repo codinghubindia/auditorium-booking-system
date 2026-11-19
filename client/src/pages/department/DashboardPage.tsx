@@ -70,7 +70,7 @@ export const DashboardPage: React.FC = () => {
             </h1>
 
             <p className="text-sm text-blue-100 leading-relaxed max-w-lg">
-              Institutional venue reservation suite for academic symposiums, guest keynotes, and campus conferences.
+              Institutional venue booking suite for academic symposiums, guest keynotes, and campus conferences.
             </p>
           </div>
 
@@ -79,7 +79,7 @@ export const DashboardPage: React.FC = () => {
               to="/app/availability"
               className="px-6 py-3 rounded-xl bg-[#D4A017] hover:bg-amber-500 text-white text-sm font-bold uppercase tracking-wider text-center shadow-lg shadow-amber-900/30 active:scale-95 transition-all border-b-2 border-amber-700/40"
             >
-              Reserve a Hall
+              Book a Hall
             </Link>
             <Link
               to="/app/my-bookings"
@@ -102,7 +102,7 @@ export const DashboardPage: React.FC = () => {
           <div className="text-5xl font-black text-[#003087] mt-3 font-mono anim-count-up relative z-10">
             {totalCount}
           </div>
-          <p className="text-sm text-slate-500 mt-2 relative z-10">Confirmed reservations from today onward</p>
+          <p className="text-sm text-slate-500 mt-2 relative z-10">Confirmed bookings from today onward</p>
           <div className="mt-4 h-1 w-12 rounded-full bg-[#D4A017] relative z-10" />
         </div>
 
@@ -181,14 +181,14 @@ export const DashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* ── Upcoming Department Reservations ────────────────────── */}
+      {/* ── Upcoming Department Bookings ────────────────────────── */}
       <section
-        aria-label="Upcoming Department Reservations"
+        aria-label="Upcoming Department Bookings"
         className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden anim-fade-up anim-fade-up-d3"
       >
         <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <div>
-            <h2 className="text-base font-bold text-[#003087]">Upcoming Reservations</h2>
+            <h2 className="text-base font-bold text-[#003087]">Upcoming Bookings</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Authorized bookings under {user?.department?.name || 'your department'}
             </p>
@@ -205,22 +205,22 @@ export const DashboardPage: React.FC = () => {
           {isLoading ? (
             <div className="py-12 text-center">
               <LoadingSpinner size="md" />
-              <div className="text-xs text-slate-400 mt-2">Retrieving reservation schedule...</div>
+              <div className="text-xs text-slate-400 mt-2">Retrieving booking schedule...</div>
             </div>
           ) : upcomingBookings.length === 0 ? (
             <div className="py-14 text-center max-w-sm mx-auto space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#003087] mx-auto flex items-center justify-center font-black text-lg border border-blue-200">
                 0
               </div>
-              <h3 className="text-sm font-bold text-slate-800">No Upcoming Reservations</h3>
+              <h3 className="text-sm font-bold text-slate-800">No Upcoming Bookings</h3>
               <p className="text-xs text-slate-500">
-                Your department has no upcoming hall bookings. Reserve an auditorium or seminar room anytime.
+                Your department has no upcoming hall bookings. Book an auditorium or seminar room anytime.
               </p>
               <Link
                 to="/app/availability"
                 className="inline-block mt-2 px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-[#003087] hover:bg-[#002570] border-b-2 border-[#D4A017]/50 transition-all shadow-md active:scale-95"
               >
-                Reserve a Slot Now
+                Book a Slot Now
               </Link>
             </div>
           ) : (
@@ -330,7 +330,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
                   {b.isOwner && (
                     <div className="mt-2 text-[10px] font-bold text-[#D4A017] uppercase tracking-wider">
-                      Your Department&apos;s Reservation
+                      Your Department&apos;s Booking
                     </div>
                   )}
                 </div>

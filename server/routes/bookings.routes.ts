@@ -30,10 +30,33 @@ const CreateBookingSchema = z
       title: z.string().trim().min(3).max(150),
       description: z.string().trim().min(5).max(1000),
     }),
+    documentAttachment: z.object({
+      originalName: z.string().trim().min(1, 'Original document name required'),
+      filename: z.string().trim().min(1, 'Stored file path required'),
+      mimeType: z.string().trim().min(1, 'File MIME type required'),
+      size: z.number().positive('File size must be positive').max(10 * 1024 * 1024, 'File exceeds 10 MB limit'),
+      url: z.string().trim().min(1, 'File URL required'),
+    }),
   })
   .refine((data) => data.slotId || (data.slotIds && data.slotIds.length > 0), {
     message: 'At least one time slot must be selected (slotId or slotIds)',
   });
+
+const RequestCancellationSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(10, 'Please provide a genuine cancellation reason of at least 10 characters')
+    .max(500, 'Reason cannot exceed 500 characters'),
+});
+
+const RejectCancellationSchema = z.object({
+  adminRemarks: z
+    .string()
+    .trim()
+    .min(5, 'Please provide administrative remarks of at least 5 characters explaining the rejection')
+    .max(500, 'Remarks cannot exceed 500 characters'),
+});
 
 const CancelBookingSchema = z.object({
   reason: z.string().trim().max(500).optional(),
@@ -123,7 +146,7 @@ router.post(
         venueId: venueObjectId,
         bookingDate: validated.bookingDate,
         slotId: { $in: slotsToBook },
-        status: 'CONFIRMED',
+        status: { $in: ['CONFIRMED', 'CANCELLATION_REQUESTED'] },
       }).toArray();
 
       if (conflicts.length > 0) {
@@ -134,7 +157,7 @@ router.post(
           success: false,
           error: {
             code: 'SLOT_ALREADY_BOOKED',
-            message: `Reservation cannot be confirmed because ${conflicts.length} slot(s) are already booked: ${conflictSlots}. Please select alternative available slots.`,
+            message: `Booking cannot be confirmed because ${conflicts.length} slot(s) are already booked: ${conflictSlots}. Please select alternative available slots.`,
             conflictSlots: conflicts.map((c) => c.slotId),
           },
         });
@@ -157,6 +180,7 @@ router.post(
           contactPhone: validated.contactPhone,
           contactEmail: validated.contactEmail,
           purpose: validated.purpose,
+          documentAttachment: validated.documentAttachment,
           status: 'CONFIRMED',
           createdAt: now,
           updatedAt: now,
@@ -208,6 +232,7 @@ router.post(
               contactPhone: validated.contactPhone,
               contactEmail: validated.contactEmail,
               purpose: validated.purpose,
+              documentAttachment: validated.documentAttachment,
             },
           });
           return;
@@ -244,6 +269,7 @@ router.post(
             contactPhone: validated.contactPhone,
             contactEmail: validated.contactEmail,
             purpose: validated.purpose,
+            documentAttachment: validated.documentAttachment,
             status: 'CONFIRMED',
             createdAt: now,
             updatedAt: now,
@@ -265,7 +291,7 @@ router.post(
             success: false,
             error: {
               code: 'SLOT_ALREADY_BOOKED',
-              message: 'One of the requested time slots was just reserved by another department. Please adjust your selection.',
+              message: 'One of the requested time slots was just booked by another department. Please adjust your selection.',
             },
           });
           return;
@@ -309,8 +335,8 @@ router.post(
       res.status(201).json({
         success: true,
         message: isAllDay
-          ? 'Full day venue reservation confirmed successfully for all operational slots (09:00 AM - 05:00 PM)'
-          : `Multi-slot reservation confirmed successfully (${slotsToBook.length} slots reserved)`,
+          ? 'Full day venue booking confirmed successfully for all operational slots (09:00 AM - 05:00 PM)'
+          : `Multi-slot booking confirmed successfully (${slotsToBook.length} slots booked)`,
         data: {
           id: createdBookings[0].id,
           bookingReference: combinedReferences,
@@ -324,6 +350,7 @@ router.post(
           contactPhone: validated.contactPhone,
           contactEmail: validated.contactEmail,
           purpose: validated.purpose,
+          documentAttachment: validated.documentAttachment,
           createdSlots: createdBookings,
         },
       });
@@ -426,6 +453,8 @@ router.get('/', requireAuth, async (req: Request, res: Response, next: NextFunct
           department: b.department
             ? { id: b.department._id.toString(), name: b.department.name, code: b.department.code }
             : null,
+          documentAttachment: b.documentAttachment || null,
+          cancellationRequest: b.cancellationRequest || null,
           createdAt: b.createdAt,
           cancelledAt: b.cancelledAt,
           cancellationReason: b.cancellationReason || null,
@@ -520,6 +549,8 @@ router.get('/:id', requireAuth, async (req: Request, res: Response, next: NextFu
         department: booking.department
           ? { id: booking.department._id.toString(), name: booking.department.name, code: booking.department.code }
           : null,
+        documentAttachment: booking.documentAttachment || null,
+        cancellationRequest: booking.cancellationRequest || null,
         createdAt: booking.createdAt,
         cancelledAt: booking.cancelledAt,
         cancellationReason: booking.cancellationReason || null,
@@ -533,11 +564,11 @@ router.get('/:id', requireAuth, async (req: Request, res: Response, next: NextFu
   }
 });
 
-// PATCH /api/bookings/:id/cancel (Cancel booking with detailed reason)
-router.patch('/:id/cancel', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+// PATCH /api/bookings/:id/request-cancellation (Department User raises a cancellation request with genuine reason)
+router.patch('/:id/request-cancellation', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { id } = req.params;
-    const { reason } = CancelBookingSchema.parse(req.body);
+    const { reason } = RequestCancellationSchema.parse(req.body);
     const { db } = await connectToDatabase();
 
     const booking = await db.collection('bookings').findOne({ _id: new ObjectId(id) });
@@ -546,14 +577,14 @@ router.patch('/:id/cancel', requireAuth, async (req: Request, res: Response, nex
       return;
     }
 
-    // Authorization: Super Admin or Owning Department
+    // Authorization: Department User can only request cancellation for their own department
     if (
       req.user!.role === ROLES.DEPARTMENT_USER &&
       booking.departmentId.toString() !== req.user!.departmentId
     ) {
       res.status(403).json({
         success: false,
-        error: { code: 'FORBIDDEN', message: 'You can only cancel your own department bookings' },
+        error: { code: 'FORBIDDEN', message: 'You can only request cancellation for your own department bookings' },
       });
       return;
     }
@@ -561,35 +592,46 @@ router.patch('/:id/cancel', requireAuth, async (req: Request, res: Response, nex
     if (booking.status === 'CANCELLED') {
       res.status(400).json({
         success: false,
-        error: { code: 'ALREADY_CANCELLED', message: 'This booking is already cancelled' },
+        error: { code: 'ALREADY_CANCELLED', message: 'This booking has already been cancelled' },
+      });
+      return;
+    }
+
+    if (booking.status === 'CANCELLATION_REQUESTED') {
+      res.status(400).json({
+        success: false,
+        error: { code: 'ALREADY_REQUESTED', message: 'A cancellation request is already pending administrative review' },
       });
       return;
     }
 
     const now = new Date();
-    const cancellationReason = reason && reason.trim().length > 0 ? reason.trim() : 'Cancelled by administrator';
+    const cancellationRequest = {
+      reason: reason.trim(),
+      requestedAt: now,
+      requestedBy: req.user!._id,
+      status: 'PENDING',
+    };
 
     await db.collection('bookings').updateOne(
       { _id: booking._id },
       {
         $set: {
-          status: 'CANCELLED',
-          cancelledAt: now,
-          cancelledBy: req.user!._id,
-          cancellationReason,
+          status: 'CANCELLATION_REQUESTED',
+          cancellationRequest,
           updatedAt: now,
         },
       }
     );
 
-    // Asynchronous fire-and-forget cancellation email dispatch
+    // Asynchronously notify campus administrators
     (async () => {
       try {
         const venue = await db.collection('venues').findOne({ _id: booking.venueId });
         sendBookingCancellationNotification(
           booking,
           venue || { name: 'Institutional Venue' },
-          cancellationReason,
+          `Cancellation Requested: ${reason.trim()}`,
           req.user?.username
         );
       } catch {}
@@ -598,7 +640,7 @@ router.patch('/:id/cancel', requireAuth, async (req: Request, res: Response, nex
     await logAuditEvent(db, {
       actorId: req.user!._id,
       actorRole: req.user!.role,
-      action: 'BOOKING_CANCELLED',
+      action: 'BOOKING_CANCELLATION_REQUESTED',
       entityType: 'booking',
       entityId: booking._id,
       details: {
@@ -606,26 +648,277 @@ router.patch('/:id/cancel', requireAuth, async (req: Request, res: Response, nex
         venueId: booking.venueId,
         date: booking.bookingDate,
         slotId: booking.slotId,
-        reason: cancellationReason,
-        cancelledByUsername: req.user!.username,
+        reason: reason.trim(),
+        requestedByUsername: req.user!.username,
       },
     });
 
     res.status(200).json({
       success: true,
-      message: 'Booking cancelled successfully. The venue slot has been released and is now available for reassignment.',
+      message: 'Cancellation request submitted successfully. It has been sent to the administrator for review.',
       data: {
         id: booking._id.toString(),
         bookingReference: booking.bookingReference,
-        status: 'CANCELLED',
-        cancelledAt: now,
-        cancellationReason,
-        cancelledBy: { username: req.user!.username, role: req.user!.role },
+        status: 'CANCELLATION_REQUESTED',
+        cancellationRequest,
       },
     });
   } catch (err) {
     next(err);
   }
 });
+
+// PATCH /api/bookings/:id/approve-cancellation (Super Admin approves cancellation request and releases slot)
+router.patch(
+  '/:id/approve-cancellation',
+  requireAuth,
+  requireRole([ROLES.SUPER_ADMIN]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id } = req.params;
+      const { db } = await connectToDatabase();
+
+      const booking = await db.collection('bookings').findOne({ _id: new ObjectId(id) });
+      if (!booking) {
+        res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Booking not found' } });
+        return;
+      }
+
+      if (booking.status === 'CANCELLED') {
+        res.status(400).json({
+          success: false,
+          error: { code: 'ALREADY_CANCELLED', message: 'This booking is already cancelled' },
+        });
+        return;
+      }
+
+      const now = new Date();
+      const finalReason =
+        booking.cancellationRequest?.reason || booking.cancellationReason || 'Cancellation approved by administrator';
+
+      await db.collection('bookings').updateOne(
+        { _id: booking._id },
+        {
+          $set: {
+            status: 'CANCELLED',
+            cancelledAt: now,
+            cancelledBy: req.user!._id,
+            cancellationReason: finalReason,
+            'cancellationRequest.status': 'APPROVED',
+            'cancellationRequest.processedAt': now,
+            'cancellationRequest.processedBy': req.user!._id,
+            updatedAt: now,
+          },
+        }
+      );
+
+      // Asynchronous cancellation email dispatch to department
+      (async () => {
+        try {
+          const venue = await db.collection('venues').findOne({ _id: booking.venueId });
+          sendBookingCancellationNotification(
+            booking,
+            venue || { name: 'Institutional Venue' },
+            finalReason,
+            req.user?.username
+          );
+        } catch {}
+      })();
+
+      await logAuditEvent(db, {
+        actorId: req.user!._id,
+        actorRole: req.user!.role,
+        action: 'BOOKING_CANCELLATION_APPROVED',
+        entityType: 'booking',
+        entityId: booking._id,
+        details: {
+          bookingReference: booking.bookingReference,
+          venueId: booking.venueId,
+          date: booking.bookingDate,
+          slotId: booking.slotId,
+          approvedByUsername: req.user!.username,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Cancellation request approved. The booking is cancelled and the slot is now available.',
+        data: {
+          id: booking._id.toString(),
+          bookingReference: booking.bookingReference,
+          status: 'CANCELLED',
+          cancelledAt: now,
+          cancellationReason: finalReason,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// PATCH /api/bookings/:id/reject-cancellation (Super Admin rejects cancellation request and restores confirmed status)
+router.patch(
+  '/:id/reject-cancellation',
+  requireAuth,
+  requireRole([ROLES.SUPER_ADMIN]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id } = req.params;
+      const { adminRemarks } = RejectCancellationSchema.parse(req.body);
+      const { db } = await connectToDatabase();
+
+      const booking = await db.collection('bookings').findOne({ _id: new ObjectId(id) });
+      if (!booking) {
+        res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Booking not found' } });
+        return;
+      }
+
+      if (booking.status !== 'CANCELLATION_REQUESTED') {
+        res.status(400).json({
+          success: false,
+          error: {
+            code: 'INVALID_STATUS',
+            message: 'Only bookings with pending cancellation requests can be rejected',
+          },
+        });
+        return;
+      }
+
+      const now = new Date();
+
+      await db.collection('bookings').updateOne(
+        { _id: booking._id },
+        {
+          $set: {
+            status: 'CONFIRMED',
+            'cancellationRequest.status': 'REJECTED',
+            'cancellationRequest.adminRemarks': adminRemarks.trim(),
+            'cancellationRequest.processedAt': now,
+            'cancellationRequest.processedBy': req.user!._id,
+            updatedAt: now,
+          },
+        }
+      );
+
+      await logAuditEvent(db, {
+        actorId: req.user!._id,
+        actorRole: req.user!.role,
+        action: 'BOOKING_CANCELLATION_REJECTED',
+        entityType: 'booking',
+        entityId: booking._id,
+        details: {
+          bookingReference: booking.bookingReference,
+          venueId: booking.venueId,
+          date: booking.bookingDate,
+          slotId: booking.slotId,
+          adminRemarks: adminRemarks.trim(),
+          rejectedByUsername: req.user!.username,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Cancellation request rejected. The booking remains confirmed.',
+        data: {
+          id: booking._id.toString(),
+          bookingReference: booking.bookingReference,
+          status: 'CONFIRMED',
+          adminRemarks: adminRemarks.trim(),
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// PATCH /api/bookings/:id/cancel (Direct Cancellation by Super Admin only)
+router.patch(
+  '/:id/cancel',
+  requireAuth,
+  requireRole([ROLES.SUPER_ADMIN]),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id } = req.params;
+      const { reason } = CancelBookingSchema.parse(req.body);
+      const { db } = await connectToDatabase();
+
+      const booking = await db.collection('bookings').findOne({ _id: new ObjectId(id) });
+      if (!booking) {
+        res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Booking not found' } });
+        return;
+      }
+
+      if (booking.status === 'CANCELLED') {
+        res.status(400).json({
+          success: false,
+          error: { code: 'ALREADY_CANCELLED', message: 'This booking is already cancelled' },
+        });
+        return;
+      }
+
+      const now = new Date();
+      const cancellationReason = reason && reason.trim().length > 0 ? reason.trim() : 'Directly cancelled by administrator';
+
+      await db.collection('bookings').updateOne(
+        { _id: booking._id },
+        {
+          $set: {
+            status: 'CANCELLED',
+            cancelledAt: now,
+            cancelledBy: req.user!._id,
+            cancellationReason,
+            updatedAt: now,
+          },
+        }
+      );
+
+      // Asynchronous fire-and-forget cancellation email dispatch
+      (async () => {
+        try {
+          const venue = await db.collection('venues').findOne({ _id: booking.venueId });
+          sendBookingCancellationNotification(
+            booking,
+            venue || { name: 'Institutional Venue' },
+            cancellationReason,
+            req.user?.username
+          );
+        } catch {}
+      })();
+
+      await logAuditEvent(db, {
+        actorId: req.user!._id,
+        actorRole: req.user!.role,
+        action: 'BOOKING_CANCELLED',
+        entityType: 'booking',
+        entityId: booking._id,
+        details: {
+          bookingReference: booking.bookingReference,
+          venueId: booking.venueId,
+          date: booking.bookingDate,
+          slotId: booking.slotId,
+          reason: cancellationReason,
+          cancelledByUsername: req.user!.username,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Booking cancelled successfully. The venue slot has been released.',
+        data: {
+          id: booking._id.toString(),
+          bookingReference: booking.bookingReference,
+          status: 'CANCELLED',
+          cancelledAt: now,
+          cancellationReason,
+          cancelledBy: { username: req.user!.username, role: req.user!.role },
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 export default router;
