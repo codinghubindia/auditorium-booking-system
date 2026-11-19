@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { bookingsApi } from '../../api/bookings.api.js';
 import { Booking } from '../../types/index.js';
-import { formatDateIST, getTodayIST } from '../../lib/utils.js';
+import { formatDateIST, getTodayIST, getDocumentUrl } from '../../lib/utils.js';
 import { StatusBadge } from '../../components/common/StatusBadge.js';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner.js';
 import { Modal } from '../../components/common/Modal.js';
@@ -448,7 +448,7 @@ export const MyBookingsPage: React.FC = () => {
                     </span>
                   </div>
                   <a
-                    href={selectedBooking.documentAttachment.url}
+                    href={getDocumentUrl(selectedBooking.documentAttachment.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-3.5 py-1.5 bg-[#003087] hover:bg-[#002570] text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 shrink-0 shadow-2xs border-b-2 border-[#D4A017]/40 active:scale-95"

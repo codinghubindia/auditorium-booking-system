@@ -6,7 +6,7 @@ import { Booking, Venue, Department, SlotId } from '../../types/index.js';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner.js';
 import { Modal } from '../../components/common/Modal.js';
 import { StatusBadge } from '../../components/common/StatusBadge.js';
-import { formatDateIST, getTodayIST } from '../../lib/utils.js';
+import { formatDateIST, getTodayIST, getDocumentUrl } from '../../lib/utils.js';
 
 export const MasterBookingsPage: React.FC = () => {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -1232,7 +1232,7 @@ export const MasterBookingsPage: React.FC = () => {
                     </span>
                   </div>
                   <a
-                    href={selectedBooking.documentAttachment.url}
+                    href={getDocumentUrl(selectedBooking.documentAttachment.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-3.5 py-1.5 bg-[#003087] hover:bg-[#002570] text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 shrink-0 shadow-2xs border-b-2 border-[#D4A017]/40 active:scale-95"
@@ -1313,7 +1313,7 @@ export const MasterBookingsPage: React.FC = () => {
                   </span>
                 </div>
                 <a
-                  href={bookingToReview.documentAttachment.url}
+                  href={getDocumentUrl(bookingToReview.documentAttachment.url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3 py-1.5 bg-[#003087] hover:bg-[#002570] text-white text-xs font-bold rounded-lg transition-colors shrink-0"
