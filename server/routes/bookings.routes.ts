@@ -12,6 +12,11 @@ import {
   sendBookingCancellationApprovalNotification,
   sendBookingCancellationRejectionNotification,
 } from '../lib/mailer.js';
+import {
+  syncCompletedBookings,
+  isBookingConcluded,
+  getSlotEndTime,
+} from '../lib/bookings-helper.js';
 
 const router = Router();
 
@@ -149,7 +154,7 @@ router.post(
         venueId: venueObjectId,
         bookingDate: validated.bookingDate,
         slotId: { $in: slotsToBook },
-        status: { $in: ['CONFIRMED', 'CANCELLATION_REQUESTED'] },
+        status: { $in: ['CONFIRMED', 'CANCELLATION_REQUESTED', 'COMPLETED'] },
       }).toArray();
 
       if (conflicts.length > 0) {
@@ -368,6 +373,7 @@ router.post(
 router.get('/', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { db } = await connectToDatabase();
+    await syncCompletedBookings(db);
 
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
@@ -483,6 +489,7 @@ router.get('/:id', requireAuth, async (req: Request, res: Response, next: NextFu
   try {
     const { id } = req.params;
     const { db } = await connectToDatabase();
+    await syncCompletedBookings(db);
 
     const booking = await db
       .collection('bookings')
@@ -600,6 +607,20 @@ router.patch('/:id/request-cancellation', requireAuth, async (req: Request, res:
       return;
     }
 
+    if (booking.status === 'COMPLETED' || isBookingConcluded(booking)) {
+      if (booking.status !== 'COMPLETED') {
+        await db.collection('bookings').updateOne(
+          { _id: booking._id },
+          { $set: { status: 'COMPLETED', completedAt: new Date(), updatedAt: new Date() } }
+        );
+      }
+      res.status(400).json({
+        success: false,
+        error: { code: 'EVENT_COMPLETED', message: 'Cannot request cancellation for an event that has already concluded.' },
+      });
+      return;
+    }
+
     if (booking.status === 'CANCELLATION_REQUESTED') {
       res.status(400).json({
         success: false,
@@ -691,6 +712,14 @@ router.patch(
         res.status(400).json({
           success: false,
           error: { code: 'ALREADY_CANCELLED', message: 'This booking is already cancelled' },
+        });
+        return;
+      }
+
+      if (booking.status === 'COMPLETED' || isBookingConcluded(booking)) {
+        res.status(400).json({
+          success: false,
+          error: { code: 'EVENT_COMPLETED', message: 'Cannot approve cancellation for an event that has already concluded' },
         });
         return;
       }
@@ -871,6 +900,14 @@ router.patch(
         res.status(400).json({
           success: false,
           error: { code: 'ALREADY_CANCELLED', message: 'This booking is already cancelled' },
+        });
+        return;
+      }
+
+      if (booking.status === 'COMPLETED' || isBookingConcluded(booking)) {
+        res.status(400).json({
+          success: false,
+          error: { code: 'EVENT_COMPLETED', message: 'Cannot approve cancellation for an event that has already concluded' },
         });
         return;
       }

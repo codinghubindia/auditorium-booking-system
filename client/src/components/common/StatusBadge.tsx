@@ -10,6 +10,8 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ''
     switch (status.toUpperCase()) {
       case 'CONFIRMED':
         return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      case 'COMPLETED':
+        return 'bg-blue-50 text-[#003087] border-blue-200';
       case 'AVAILABLE':
         return 'bg-emerald-50 text-emerald-700 border-emerald-200';
       case 'CANCELLATION_REQUESTED':
@@ -30,6 +32,8 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ''
       case 'CONFIRMED':
       case 'AVAILABLE':
         return 'bg-emerald-500';
+      case 'COMPLETED':
+        return 'bg-[#003087]';
       case 'CANCELLATION_REQUESTED':
         return 'bg-amber-500 animate-pulse';
       case 'BOOKED':
@@ -44,6 +48,9 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ''
   const getLabel = () => {
     if (status.toUpperCase() === 'CANCELLATION_REQUESTED') {
       return 'Cancel Requested';
+    }
+    if (status.toUpperCase() === 'COMPLETED') {
+      return 'Completed';
     }
     return status;
   };

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { connectToDatabase } from '../lib/mongodb.js';
 import { requireAuth } from '../middleware/auth.js';
 import { SLOTS, SlotId } from '../config/constants.js';
+import { syncCompletedBookings } from '../lib/bookings-helper.js';
 
 const router = Router();
 
@@ -18,6 +19,7 @@ router.get('/', requireAuth, async (req: Request, res: Response, next: NextFunct
   try {
     const { date } = AvailabilityQuerySchema.parse(req.query);
     const { db } = await connectToDatabase();
+    await syncCompletedBookings(db);
 
     const requestingDeptId = req.user?.departmentId;
 
@@ -28,11 +30,11 @@ router.get('/', requireAuth, async (req: Request, res: Response, next: NextFunct
       .sort({ name: 1 })
       .toArray();
 
-    // 2. Query all active bookings (CONFIRMED or CANCELLATION_REQUESTED) for the specified date
+    // 2. Query all active or completed bookings (CONFIRMED, CANCELLATION_REQUESTED, COMPLETED) for the specified date
     const confirmedBookings = await db
       .collection('bookings')
       .aggregate([
-        { $match: { bookingDate: date, status: { $in: ['CONFIRMED', 'CANCELLATION_REQUESTED'] } } },
+        { $match: { bookingDate: date, status: { $in: ['CONFIRMED', 'CANCELLATION_REQUESTED', 'COMPLETED'] } } },
         {
           $lookup: {
             from: 'departments',

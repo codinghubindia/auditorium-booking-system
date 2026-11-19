@@ -6,6 +6,7 @@ import { connectToDatabase } from '../lib/mongodb.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { ROLES, SLOTS } from '../config/constants.js';
 import { logAuditEvent } from '../lib/audit.js';
+import { syncCompletedBookings } from '../lib/bookings-helper.js';
 
 const router = Router();
 
@@ -568,6 +569,7 @@ router.delete('/users/:id', async (req: Request, res: Response, next: NextFuncti
 router.get('/dashboard', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const { db } = await connectToDatabase();
+    await syncCompletedBookings(db);
 
     const [
       bookingStats,
@@ -616,11 +618,11 @@ router.get('/dashboard', async (_req: Request, res: Response, next: NextFunction
     const confirmedBookings = bookingStats[0]?.confirmed || 0;
     const cancelledBookings = bookingStats[0]?.cancelled || 0;
 
-    // Utilization calculation per venue
+    // Utilization calculation per venue (Confirmed + Completed)
     const venueBookings = await db
       .collection('bookings')
       .aggregate([
-        { $match: { status: 'CONFIRMED' } },
+        { $match: { status: { $in: ['CONFIRMED', 'COMPLETED'] } } },
         { $group: { _id: '$venueId', count: { $sum: 1 } } },
       ])
       .toArray();

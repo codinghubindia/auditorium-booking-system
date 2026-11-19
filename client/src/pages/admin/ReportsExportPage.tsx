@@ -207,6 +207,7 @@ export const ReportsExportPage: React.FC = () => {
             >
               <option value="">All Statuses</option>
               <option value="CONFIRMED">CONFIRMED</option>
+              <option value="COMPLETED">COMPLETED</option>
               <option value="CANCELLATION_REQUESTED">CANCELLATION REQUESTED</option>
               <option value="CANCELLED">CANCELLED</option>
             </select>

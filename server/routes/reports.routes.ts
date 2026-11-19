@@ -6,6 +6,7 @@ import { connectToDatabase } from '../lib/mongodb.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { ROLES, SLOTS } from '../config/constants.js';
 import { logAuditEvent } from '../lib/audit.js';
+import { syncCompletedBookings } from '../lib/bookings-helper.js';
 
 const router = Router();
 
@@ -24,7 +25,7 @@ function buildReportFilter(query: any): Record<string, any> {
     filter.venueId = new ObjectId(query.venueId as string);
   }
 
-  if (query.status && (query.status === 'CONFIRMED' || query.status === 'CANCELLED')) {
+  if (query.status && ['CONFIRMED', 'COMPLETED', 'CANCELLATION_REQUESTED', 'CANCELLED'].includes(query.status as string)) {
     filter.status = query.status;
   }
 
@@ -51,6 +52,7 @@ function sanitizeCell(val: any): string {
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { db } = await connectToDatabase();
+    await syncCompletedBookings(db);
     const filter = buildReportFilter(req.query);
 
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
@@ -128,6 +130,7 @@ router.get('/export', async (req: Request, res: Response, next: NextFunction) =>
     }
 
     const { db } = await connectToDatabase();
+    await syncCompletedBookings(db);
     const filter = buildReportFilter(req.query);
 
     // Fetch matching bookings with lookup

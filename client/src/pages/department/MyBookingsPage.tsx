@@ -35,8 +35,7 @@ export const MyBookingsPage: React.FC = () => {
       } else if (activeTab === 'CANCELLATION_REQUESTED') {
         params.status = 'CANCELLATION_REQUESTED';
       } else if (activeTab === 'PAST') {
-        params.status = 'CONFIRMED';
-        params.before = todayStr;
+        params.status = 'COMPLETED';
       } else if (activeTab === 'CANCELLED') {
         params.status = 'CANCELLED';
       }
@@ -236,7 +235,7 @@ export const MyBookingsPage: React.FC = () => {
                     View Details
                   </button>
 
-                  {b.status === 'CONFIRMED' && (
+                  {b.status === 'CONFIRMED' && activeTab === 'UPCOMING' && (
                     <button
                       onClick={() => {
                         setBookingToCancel(b);

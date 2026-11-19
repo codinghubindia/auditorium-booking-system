@@ -384,6 +384,7 @@ export const MasterBookingsPage: React.FC = () => {
             >
               <option value="">All Statuses</option>
               <option value="CONFIRMED">CONFIRMED</option>
+              <option value="COMPLETED">COMPLETED</option>
               <option value="CANCELLATION_REQUESTED">CANCELLATION REQUESTS (Pending Review)</option>
               <option value="CANCELLED">CANCELLED (Released)</option>
             </select>
@@ -493,7 +494,7 @@ export const MasterBookingsPage: React.FC = () => {
                             >
                               Cancel
                             </button>
-                          ) : (
+                          ) : b.status === 'CANCELLED' ? (
                             <button
                               onClick={() => handleOpenReassign(b)}
                               className="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-lg text-xs font-bold transition-colors shadow-xs"
@@ -501,7 +502,7 @@ export const MasterBookingsPage: React.FC = () => {
                             >
                               Reassign Slot
                             </button>
-                          )}
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -572,14 +573,14 @@ export const MasterBookingsPage: React.FC = () => {
                       >
                         Cancel
                       </button>
-                    ) : (
+                    ) : b.status === 'CANCELLED' ? (
                       <button
                         onClick={() => handleOpenReassign(b)}
                         className="py-1.5 px-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold hover:bg-emerald-100 transition-colors"
                       >
                         Reassign
                       </button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               ))}

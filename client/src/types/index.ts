@@ -88,7 +88,7 @@ export interface BookingPurpose {
   description: string;
 }
 
-export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'CANCELLATION_REQUESTED';
+export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'CANCELLATION_REQUESTED' | 'COMPLETED';
 
 export interface DocumentAttachment {
   originalName: string;
