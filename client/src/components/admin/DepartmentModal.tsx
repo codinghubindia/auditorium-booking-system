@@ -20,6 +20,7 @@ export const DepartmentModal: React.FC<DepartmentModalProps> = ({
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [initialUsername, setInitialUsername] = useState('');
+  const [initialEmail, setInitialEmail] = useState('');
   const [initialPassword, setInitialPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +29,7 @@ export const DepartmentModal: React.FC<DepartmentModalProps> = ({
     setName('');
     setCode('');
     setInitialUsername('');
+    setInitialEmail('');
     setInitialPassword('');
     setError(null);
   }, [isOpen]);
@@ -35,14 +37,21 @@ export const DepartmentModal: React.FC<DepartmentModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if ((initialUsername.trim() || initialPassword.trim()) && !initialEmail.trim()) {
+      setError('Institutional email is required when auto-provisioning a department login account (used for 2FA OTP).');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
       await adminApi.createDepartment({
         name,
         code: code.toUpperCase(),
-        initialUsername: initialUsername || undefined,
+        initialUsername: initialUsername.trim() || undefined,
         initialPassword: initialPassword || undefined,
+        initialEmail: initialEmail.trim().toLowerCase() || undefined,
       });
       onSaved();
       onClose();
@@ -108,6 +117,18 @@ export const DepartmentModal: React.FC<DepartmentModalProps> = ({
                 onChange={(e) => setInitialUsername(e.target.value)}
                 className={`${inputCls} font-mono`}
                 placeholder="e.g. aids_dept"
+              />
+            </div>
+
+            <div>
+              <label className={subLabelCls}>Institutional Email (2FA OTP)</label>
+              <input
+                type="email"
+                required={Boolean(initialUsername.trim() || initialPassword.trim())}
+                value={initialEmail}
+                onChange={(e) => setInitialEmail(e.target.value)}
+                className={inputCls}
+                placeholder="e.g. aids.dept@gat.ac.in"
               />
             </div>
 

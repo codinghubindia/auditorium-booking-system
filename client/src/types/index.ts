@@ -9,6 +9,7 @@ export interface Department {
   user?: {
     id: string;
     username: string;
+    email?: string | null;
     isActive: boolean;
   } | null;
 }
@@ -16,6 +17,7 @@ export interface Department {
 export interface User {
   id: string;
   username: string;
+  email?: string | null;
   role: UserRole;
   isActive?: boolean;
   department: {

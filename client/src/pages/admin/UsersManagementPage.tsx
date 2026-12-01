@@ -86,8 +86,10 @@ export const UsersManagementPage: React.FC = () => {
     return users.filter((u) => {
       const deptName = u.department?.name || '';
       const deptCode = u.department?.code || '';
+      const userEmail = u.email || '';
       const matchesSearch =
         u.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        userEmail.toLowerCase().includes(searchQuery.toLowerCase()) ||
         deptName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         deptCode.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesRole = roleFilter === 'ALL' || u.role === roleFilter;
@@ -206,6 +208,15 @@ export const UsersManagementPage: React.FC = () => {
                               </span>
                             )}
                           </div>
+                          <div className="mt-1 pl-4 font-sans font-medium text-[11px]">
+                            {u.email ? (
+                              <span className="text-slate-500">{u.email}</span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                2FA Email Missing
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-4 px-6">
                           {u.role === 'SUPER_ADMIN' ? (
@@ -295,6 +306,13 @@ export const UsersManagementPage: React.FC = () => {
                             <span>{u.department.name} ({u.department.code})</span>
                           ) : (
                             <span className="text-slate-400">Central Admin</span>
+                          )}
+                        </div>
+                        <div className="text-[11px] mt-0.5">
+                          {u.email ? (
+                            <span className="text-slate-500">{u.email}</span>
+                          ) : (
+                            <span className="text-rose-600 font-semibold">2FA Email Missing</span>
                           )}
                         </div>
                       </div>

@@ -12,6 +12,7 @@ import {
   getAdminCancellationRequestAlertEmail,
   getBookingCancellationApprovalEmail,
   getBookingCancellationRejectionEmail,
+  getLoginOtpEmail,
 } from './email-templates.js';
 import { connectToDatabase } from './mongodb.js';
 import { logAuditEvent } from './audit.js';
@@ -486,6 +487,49 @@ export function sendBookingCancellationRejectionNotification(
     } catch (err) {
       console.error('[Mailer] Background cancellation rejection dispatch error:', err);
     }
+  });
+}
+
+/**
+ * Synchronously dispatches a 2FA Login Verification OTP email and returns delivery result.
+ */
+export async function sendLoginOtpEmail(params: {
+  to: string;
+  username: string;
+  role: string;
+  departmentName?: string | null;
+  otp: string;
+  expiresInSeconds: number;
+}): Promise<{ success: boolean; error?: string }> {
+  const { to, username, role, departmentName, otp, expiresInSeconds } = params;
+  const expiresInMinutes = Math.max(1, Math.round(expiresInSeconds / 60));
+  const roleLabel = role === 'SUPER_ADMIN' ? 'Central Administrator' : 'Department Delegate';
+  const requestedAtIST = new Date().toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  }) + ' IST';
+
+  const { subject, html, text } = getLoginOtpEmail({
+    username,
+    roleLabel,
+    departmentName,
+    otp,
+    expiresInMinutes,
+    requestedAtIST,
+  });
+
+  if (!getMailerTransporter() && process.env.NODE_ENV === 'development') {
+    console.log(`[Mailer Mock] 2FA OTP for @${username} (${to}): ${otp}`);
+  }
+
+  return sendEmailSafe({
+    to,
+    subject,
+    html,
+    text,
   });
 }
 

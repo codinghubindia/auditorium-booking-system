@@ -1170,3 +1170,96 @@ Global Academy of Technology, Bengaluru
 
   return { subject, html, text };
 }
+
+/**
+ * 8. Two-Factor Authentication Login OTP Email
+ */
+export function getLoginOtpEmail(params: {
+  username: string;
+  roleLabel: string;
+  departmentName?: string | null;
+  otp: string;
+  expiresInMinutes: number;
+  requestedAtIST: string;
+}): { subject: string; html: string; text: string } {
+  const { username, roleLabel, departmentName, otp, expiresInMinutes, requestedAtIST } = params;
+
+  const subject = `[GAT VenueDesk] Your Sign-In Verification Code: ${otp}`;
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GAT VenueDesk Sign-In Verification</title>
+  ${EMAIL_HEAD_STYLES}
+</head>
+<body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
+  <div class="email-container" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 12px 32px rgba(0, 48, 135, 0.08); border: 1px solid #e2e8f0; overflow: hidden;">
+    ${getHeaderHtml('Two-Factor Security Verification')}
+
+    <div class="body-content" style="padding: 32px 28px;">
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom: 20px;">
+        <tr>
+          <td>
+            <div style="display: inline-flex; align-items: center; padding: 6px 14px; background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px;">
+              <span class="pulse-dot-blue" style="display: inline-block; width: 9px; height: 9px; background-color: #003087; border-radius: 50%; margin-right: 8px;"></span>
+              <span style="color: #003087; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; font-family: monospace;">
+                ONE-TIME VERIFICATION CODE
+              </span>
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <h2 style="color: #003087; font-size: 20px; font-weight: 800; margin: 0 0 10px 0; letter-spacing: -0.3px;">
+        Sign-In Verification for @${username}
+      </h2>
+      <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 22px 0;">
+        A sign-in attempt was initiated for your <strong>GAT VenueDesk</strong> account (${roleLabel}${departmentName ? ` &bull; ${departmentName}` : ''}). Enter the 6-digit verification code below to complete login:
+      </p>
+
+      <!-- OTP Box -->
+      <div style="background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%); border: 2px solid #003087; border-radius: 14px; padding: 24px 18px; text-align: center; margin-bottom: 22px;">
+        <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; color: #64748b; font-family: monospace; margin-bottom: 10px;">
+          6-Digit Security Code
+        </div>
+        <div style="font-family: 'Courier New', Courier, monospace; font-size: 36px; font-weight: 900; letter-spacing: 10px; color: #003087; background-color: #ffffff; display: inline-block; padding: 12px 24px; border-radius: 12px; border: 1px solid #cbd5e1; box-shadow: 0 4px 12px rgba(0, 48, 135, 0.06);">
+          ${otp}
+        </div>
+        <div style="margin-top: 12px; font-size: 12px; color: #475569; font-weight: 600;">
+          Valid for <strong style="color: #003087;">${expiresInMinutes} minutes</strong> &bull; Requested at <span style="font-family: monospace;">${requestedAtIST}</span>
+        </div>
+      </div>
+
+      <!-- Security Notice -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #D4A017; border-radius: 10px; margin-bottom: 12px;">
+        <tr>
+          <td style="padding: 12px 16px; font-size: 12px; color: #78350f; line-height: 1.55;">
+            <strong>Security Notice:</strong> Never share this verification code with anyone. GAT VenueDesk administrators will never ask for your OTP. If you did not initiate this sign-in, please contact your administrator and change your password immediately.
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    ${getFooterHtml()}
+  </div>
+</body>
+</html>
+  `.trim();
+
+  const text = `
+GAT VenueDesk — Two-Factor Sign-In Verification
+============================================================
+Account: @${username} (${roleLabel}${departmentName ? ` - ${departmentName}` : ''})
+Your 6-Digit Verification Code: ${otp}
+
+This code is valid for ${expiresInMinutes} minutes (Requested at ${requestedAtIST}).
+
+SECURITY NOTICE: Never share this OTP with anyone. If you did not attempt to sign in, contact your administrator immediately.
+Global Academy of Technology, Bengaluru
+  `.trim();
+
+  return { subject, html, text };
+}

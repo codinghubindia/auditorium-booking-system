@@ -15,6 +15,7 @@ export const adminApi = {
     code: string;
     initialUsername?: string;
     initialPassword?: string;
+    initialEmail?: string;
   }): Promise<Department> => {
     return apiClient<Department>('/admin/departments', {
       method: 'POST',
@@ -48,6 +49,7 @@ export const adminApi = {
 
   createUser: async (data: {
     username: string;
+    email: string;
     password: string;
     role: string;
     departmentId?: string | null;
@@ -62,6 +64,7 @@ export const adminApi = {
     userId: string,
     data: {
       username?: string;
+      email?: string;
       departmentId?: string | null;
       role?: string;
       isActive?: boolean;

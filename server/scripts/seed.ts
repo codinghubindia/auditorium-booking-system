@@ -63,6 +63,7 @@ export async function seedDatabase() {
   console.log('\n[3/4] Seeding Super Admin account...');
   const adminUsername = (process.env.ADMIN_INITIAL_USERNAME || 'superadmin').toLowerCase();
   const adminPassword = process.env.ADMIN_INITIAL_PASSWORD || 'ChangeMeAdmin2026!';
+  const adminEmail = process.env.ADMIN_INITIAL_EMAIL?.trim().toLowerCase() || null;
 
   const existingAdmin = await db.collection('users').findOne({ username: adminUsername });
   if (!existingAdmin) {
@@ -71,6 +72,7 @@ export async function seedDatabase() {
 
     await db.collection('users').insertOne({
       username: adminUsername,
+      email: adminEmail,
       passwordHash,
       role: ROLES.SUPER_ADMIN,
       departmentId: null,
@@ -80,13 +82,15 @@ export async function seedDatabase() {
     });
     console.log(`  + Super Admin created: '${adminUsername}'`);
   } else {
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(adminPassword, salt);
+    const adminUpdate: Record<string, any> = { isActive: true, updatedAt: now };
+    if (adminEmail && !existingAdmin.email) {
+      adminUpdate.email = adminEmail;
+    }
     await db.collection('users').updateOne(
       { _id: existingAdmin._id },
-      { $set: { passwordHash, isActive: true, updatedAt: now } }
+      { $set: adminUpdate }
     );
-    console.log(`  = Synced Super Admin credentials: '${adminUsername}'`);
+    console.log(`  = Super Admin already exists (preserved password): '${adminUsername}'`);
   }
 
   // 4. Seed Department User Accounts
@@ -102,6 +106,7 @@ export async function seedDatabase() {
     if (!existingUser && dept) {
       await db.collection('users').insertOne({
         username: d.username,
+        email: null,
         passwordHash: deptPasswordHash,
         role: ROLES.DEPARTMENT_USER,
         departmentId: dept._id,
@@ -113,9 +118,9 @@ export async function seedDatabase() {
     } else if (existingUser) {
       await db.collection('users').updateOne(
         { _id: existingUser._id },
-        { $set: { passwordHash: deptPasswordHash, isActive: true, updatedAt: now } }
+        { $set: { isActive: true, updatedAt: now } }
       );
-      console.log(`  = Synced department login credentials: '${d.username}'`);
+      console.log(`  = Department login already exists (preserved password): '${d.username}'`);
     }
   }
 

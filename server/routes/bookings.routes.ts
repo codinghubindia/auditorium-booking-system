@@ -54,7 +54,7 @@ const RequestCancellationSchema = z.object({
   reason: z
     .string()
     .trim()
-    .min(10, 'Please provide a genuine cancellation reason of at least 10 characters')
+    .min(10, 'Please provide a cancellation reason of at least 10 characters')
     .max(500, 'Reason cannot exceed 500 characters'),
 });
 
@@ -574,7 +574,7 @@ router.get('/:id', requireAuth, async (req: Request, res: Response, next: NextFu
   }
 });
 
-// PATCH /api/bookings/:id/request-cancellation (Department User raises a cancellation request with genuine reason)
+// PATCH /api/bookings/:id/request-cancellation (Department User raises a cancellation request with a reason)
 router.patch('/:id/request-cancellation', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { id } = req.params;

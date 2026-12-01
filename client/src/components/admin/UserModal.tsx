@@ -22,6 +22,7 @@ export const UserModal: React.FC<UserModalProps> = ({
   departments,
 }) => {
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'DEPARTMENT_USER' | 'SUPER_ADMIN'>('DEPARTMENT_USER');
   const [departmentId, setDepartmentId] = useState('');
@@ -32,12 +33,14 @@ export const UserModal: React.FC<UserModalProps> = ({
   useEffect(() => {
     if (userToEdit) {
       setUsername(userToEdit.username);
+      setEmail(userToEdit.email || '');
       setPassword('');
       setRole(userToEdit.role);
       setDepartmentId(userToEdit.department?.id || '');
       setIsActive(userToEdit.isActive !== false);
     } else {
       setUsername('');
+      setEmail('');
       setPassword('');
       setRole('DEPARTMENT_USER');
       setDepartmentId(departments[0]?.id || '');
@@ -49,12 +52,20 @@ export const UserModal: React.FC<UserModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setError('Institutional email is required for Two-Factor Authentication (OTP)');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
       if (userToEdit) {
         await adminApi.updateUser(userToEdit.id, {
           username: username.toLowerCase().trim(),
+          email: normalizedEmail,
           role,
           departmentId: role === 'SUPER_ADMIN' ? null : departmentId || null,
           isActive,
@@ -67,6 +78,7 @@ export const UserModal: React.FC<UserModalProps> = ({
         }
         await adminApi.createUser({
           username: username.toLowerCase().trim(),
+          email: normalizedEmail,
           password,
           role,
           departmentId: role === 'SUPER_ADMIN' ? null : departmentId || null,
@@ -110,6 +122,22 @@ export const UserModal: React.FC<UserModalProps> = ({
           />
           <p className="text-[11px] text-slate-500 mt-1">
             Alphanumeric username used by faculty/staff to authenticate into GAT VenueDesk.
+          </p>
+        </div>
+
+        {/* Institutional Email (Required for 2FA OTP) */}
+        <div>
+          <label className={labelCls}>Institutional Email (2FA OTP) *</label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={inputCls}
+            placeholder="e.g. ise.hod@gat.ac.in"
+          />
+          <p className="text-[11px] text-slate-500 mt-1">
+            Required for Two-Factor Authentication. Login OTP verification codes will be delivered to this email.
           </p>
         </div>
 

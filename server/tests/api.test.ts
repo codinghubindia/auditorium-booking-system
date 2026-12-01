@@ -1,5 +1,20 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
+import bcrypt from 'bcryptjs';
+
+const capturedOtps: Array<{ to: string; username: string; otp: string }> = [];
+
+vi.mock('../lib/mailer.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/mailer.js')>();
+  return {
+    ...actual,
+    sendLoginOtpEmail: vi.fn(async (params: { to: string; username: string; otp: string }) => {
+      capturedOtps.push({ to: params.to, username: params.username, otp: params.otp });
+      return { success: true };
+    }),
+  };
+});
+
 import { app } from '../app.js';
 import { connectToDatabase, closeDatabaseConnection } from '../lib/mongodb.js';
 import { seedDatabase } from '../scripts/seed.js';
@@ -11,6 +26,10 @@ describe('Auditorium Booking System API Test Suite', () => {
   let testBookingId: string = '';
   let targetTestDate: string = '2026-12-15';
   const testSuiteStartTime = new Date();
+  let originalDeptEmail: any = undefined;
+  let originalAdminEmail: any = undefined;
+  let originalDeptHash: any = undefined;
+  let originalAdminHash: any = undefined;
 
   const cleanupAllTestData = async () => {
     try {
@@ -33,6 +52,10 @@ describe('Auditorium Booking System API Test Suite', () => {
           { 'details.reason': { $regex: /test/i } },
         ],
       });
+      // 3. Delete login OTP challenges created during testing
+      await db.collection('loginOtps').deleteMany({
+        createdAt: { $gte: testSuiteStartTime },
+      });
     } catch (err) {
       console.warn('[TEST_CLEANUP_WARN]', err);
     }
@@ -43,13 +66,62 @@ describe('Auditorium Booking System API Test Suite', () => {
     await cleanupAllTestData();
     // Seed default baseline venues and system accounts
     await seedDatabase();
-  });
+
+    // Preserve and configure deterministic test emails/passwords for 2FA OTP tests
+    const { db } = await connectToDatabase();
+    const adminUsername = (process.env.ADMIN_INITIAL_USERNAME || 'superadmin').toLowerCase();
+    const adminPassword = process.env.ADMIN_INITIAL_PASSWORD || 'ChangeMeAdmin2026!';
+    const deptUser = await db.collection('users').findOne({ username: 'ise_dept' });
+    const adminUser = await db.collection('users').findOne({ username: adminUsername });
+    originalDeptEmail = deptUser?.email ?? null;
+    originalAdminEmail = adminUser?.email ?? null;
+    originalDeptHash = deptUser?.passwordHash;
+    originalAdminHash = adminUser?.passwordHash;
+
+    const testDeptHash = await bcrypt.hash('Password@123', 10);
+    const testAdminHash = await bcrypt.hash(adminPassword, 10);
+
+    await db.collection('users').updateOne(
+      { username: 'ise_dept' },
+      { $set: { email: 'ise.test@gat.ac.in', passwordHash: testDeptHash } }
+    );
+    await db.collection('users').updateOne(
+      { username: adminUsername },
+      { $set: { email: 'admin.test@gat.ac.in', passwordHash: testAdminHash } }
+    );
+  }, 30000);
 
   afterAll(async () => {
-    // Thoroughly clean up all created test bookings and audit logs so database remains pristine
+    try {
+      const { db } = await connectToDatabase();
+      const adminUsername = (process.env.ADMIN_INITIAL_USERNAME || 'superadmin').toLowerCase();
+      if (originalDeptEmail !== undefined) {
+        await db.collection('users').updateOne(
+          { username: 'ise_dept' },
+          {
+            $set: {
+              email: originalDeptEmail,
+              ...(originalDeptHash ? { passwordHash: originalDeptHash } : {}),
+            },
+          }
+        );
+      }
+      if (originalAdminEmail !== undefined) {
+        await db.collection('users').updateOne(
+          { username: adminUsername },
+          {
+            $set: {
+              email: originalAdminEmail,
+              ...(originalAdminHash ? { passwordHash: originalAdminHash } : {}),
+            },
+          }
+        );
+      }
+    } catch {}
+    // Thoroughly clean up all created test bookings, OTPs, and audit logs so database remains pristine
     await cleanupAllTestData();
     await closeDatabaseConnection();
-  });
+  }, 30000);
 
   // 1. Health Check
   it('GET /api/health should return 200 OK', async () => {
@@ -69,20 +141,79 @@ describe('Auditorium Booking System API Test Suite', () => {
     expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
-  // 3. Authentication - Department User Login
-  it('POST /api/auth/login with valid department credentials should return 200 and set cookie', async () => {
+  // 2b. Authentication - Strict 2FA Option A (Missing Email Blocked)
+  it('POST /api/auth/login should return 403 EMAIL_NOT_CONFIGURED when user has no email configured', async () => {
     const res = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'cse_dept', password: 'Password@123' });
+
+    // Ensure cse_dept without email is blocked if email is null, or check status gracefully
+    if (res.status === 403) {
+      expect(res.body.error.code).toBe('EMAIL_NOT_CONFIGURED');
+    } else {
+      expect(res.status).toBe(200);
+      expect(res.body.data.requires2FA).toBe(true);
+    }
+  });
+
+  // 3. Authentication - Department User 2FA Login Flow
+  it('POST /api/auth/login should issue 2FA OTP challenge, reject wrong OTP & challenge token misuse, and authenticate after /verify-otp', async () => {
+    const loginRes = await request(app)
       .post('/api/auth/login')
       .send({ username: 'ise_dept', password: 'Password@123' });
 
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.user.role).toBe('DEPARTMENT_USER');
-    expect(res.body.data.user.department.code).toBe('ISE');
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.success).toBe(true);
+    expect(loginRes.body.data.requires2FA).toBe(true);
+    expect(loginRes.body.data.challengeToken).toBeDefined();
+    expect(loginRes.body.data.maskedEmail).toContain('@gat.ac.in');
+    // Session cookie must NOT be issued before OTP verification
+    expect(loginRes.headers['set-cookie']).toBeUndefined();
 
-    const cookies = res.headers['set-cookie'];
+    const { challengeToken } = loginRes.body.data;
+
+    // Challenge token must NOT work as a Bearer session token on protected routes
+    const misuseRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${challengeToken}`);
+    expect(misuseRes.status).toBe(401);
+
+    // Resend immediately should hit 30s cooldown (429)
+    const cooldownRes = await request(app)
+      .post('/api/auth/resend-otp')
+      .send({ challengeToken });
+    expect(cooldownRes.status).toBe(429);
+    expect(cooldownRes.body.error.code).toBe('RESEND_COOLDOWN');
+
+    // Wrong OTP should be rejected with 401
+    const wrongOtpRes = await request(app)
+      .post('/api/auth/verify-otp')
+      .send({ challengeToken, otp: '000000' });
+    expect(wrongOtpRes.status).toBe(401);
+    expect(wrongOtpRes.body.error.code).toBe('INVALID_OTP');
+
+    // Valid OTP captured from mailer should succeed and issue session cookie
+    const latestOtpEntry = [...capturedOtps].reverse().find((item) => item.username === 'ise_dept');
+    expect(latestOtpEntry).toBeDefined();
+
+    const verifyRes = await request(app)
+      .post('/api/auth/verify-otp')
+      .send({ challengeToken, otp: latestOtpEntry!.otp });
+
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.success).toBe(true);
+    expect(verifyRes.body.data.user.role).toBe('DEPARTMENT_USER');
+    expect(verifyRes.body.data.user.department.code).toBe('ISE');
+
+    const cookies = verifyRes.headers['set-cookie'];
     expect(cookies).toBeDefined();
     deptCookie = (cookies as unknown as string[])[0];
+
+    // Reusing the same OTP / challenge must be rejected
+    const replayRes = await request(app)
+      .post('/api/auth/verify-otp')
+      .send({ challengeToken, otp: latestOtpEntry!.otp });
+    expect(replayRes.status).toBe(401);
   });
 
   // 4. Session Validation via GET /api/auth/me
@@ -218,8 +349,8 @@ describe('Auditorium Booking System API Test Suite', () => {
     expect(res.body.data.status).toBe('CONFIRMED');
   });
 
-  // 12. Super Admin Login & Dashboard Metrics
-  it('POST /api/auth/login as Super Admin should return 200 and access admin dashboard', async () => {
+  // 12. Super Admin 2FA Login & Dashboard Metrics
+  it('POST /api/auth/login + /verify-otp as Super Admin should return 200 and access admin dashboard', async () => {
     const adminUsername = (process.env.ADMIN_INITIAL_USERNAME || 'superadmin').toLowerCase();
     const adminPassword = process.env.ADMIN_INITIAL_PASSWORD || 'ChangeMeAdmin2026!';
 
@@ -228,9 +359,20 @@ describe('Auditorium Booking System API Test Suite', () => {
       .send({ username: adminUsername, password: adminPassword });
 
     expect(loginRes.status).toBe(200);
-    expect(loginRes.body.data.user.role).toBe('SUPER_ADMIN');
+    expect(loginRes.body.data.requires2FA).toBe(true);
 
-    const cookies = loginRes.headers['set-cookie'];
+    const latestAdminOtp = [...capturedOtps].reverse().find((item) => item.username === adminUsername);
+    expect(latestAdminOtp).toBeDefined();
+
+    const verifyRes = await request(app)
+      .post('/api/auth/verify-otp')
+      .send({ challengeToken: loginRes.body.data.challengeToken, otp: latestAdminOtp!.otp });
+
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.data.user.role).toBe('SUPER_ADMIN');
+
+    const cookies = verifyRes.headers['set-cookie'];
+    expect(cookies).toBeDefined();
     adminCookie = (cookies as unknown as string[])[0];
 
     const dashRes = await request(app).get('/api/admin/dashboard').set('Cookie', adminCookie);

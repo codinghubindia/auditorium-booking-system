@@ -58,7 +58,7 @@ export const MyBookingsPage: React.FC = () => {
     if (!bookingToCancel) return;
 
     if (!cancelReason.trim() || cancelReason.trim().length < 10) {
-      setActionError('Please provide a genuine cancellation reason of at least 10 characters.');
+      setActionError('Please provide a cancellation reason of at least 10 characters.');
       return;
     }
 
@@ -271,7 +271,7 @@ export const MyBookingsPage: React.FC = () => {
           <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 space-y-1.5">
             <p className="font-bold text-sm text-amber-900">Submit Cancellation Request to Administrator</p>
             <p className="leading-relaxed text-slate-600">
-              Department users must submit a formal cancellation request with a genuine reason for booking{' '}
+              Department users must submit a formal cancellation request with a reason for booking{' '}
               <strong className="font-mono text-[#003087]">{bookingToCancel?.bookingReference}</strong>. The slot remains on hold until admin review.
             </p>
           </div>
@@ -284,7 +284,7 @@ export const MyBookingsPage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Genuine Reason for Cancellation <span className="text-rose-500">*</span>
+              Reason for Cancellation <span className="text-rose-500">*</span>
             </label>
             <textarea
               rows={3}
@@ -293,7 +293,7 @@ export const MyBookingsPage: React.FC = () => {
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border-2 border-slate-200 text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:border-[#003087] focus:ring-1 focus:ring-[#003087]/20 resize-none transition-colors"
-              placeholder="Provide a clear, genuine reason (min. 10 characters) e.g. Guest speaker cancelled / Event shifted online..."
+              placeholder="Provide a clear cancellation reason (min. 10 characters) e.g. Guest speaker cancelled / Event shifted online..."
             />
           </div>
 

@@ -19,6 +19,7 @@ const CreateDepartmentSchema = z.object({
   code: z.string().trim().toUpperCase().min(2).max(10).regex(/^[A-Z0-9]+$/, 'Alphanumeric code only'),
   initialUsername: z.string().trim().toLowerCase().min(3).max(50).optional(),
   initialPassword: z.string().min(8).max(100).optional(),
+  initialEmail: z.string().trim().toLowerCase().email('Please provide a valid institutional email').optional(),
 });
 
 const UpdateDepartmentSchema = z.object({
@@ -31,6 +32,7 @@ const ResetPasswordSchema = z.object({
 
 const CreateUserSchema = z.object({
   username: z.string().trim().toLowerCase().min(3).max(50).regex(/^[a-z0-9_.-]+$/, 'Lowercase alphanumeric, dots, and underscores only'),
+  email: z.string().trim().toLowerCase().email('Please provide a valid institutional email for 2FA OTP delivery'),
   password: z.string().min(8, 'Password must be at least 8 characters long'),
   role: z.enum([ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_USER]),
   departmentId: z.string().optional().nullable(),
@@ -38,6 +40,7 @@ const CreateUserSchema = z.object({
 
 const UpdateUserSchema = z.object({
   username: z.string().trim().toLowerCase().min(3).max(50).regex(/^[a-z0-9_.-]+$/, 'Lowercase alphanumeric, dots, and underscores only').optional(),
+  email: z.string().trim().toLowerCase().email('Please provide a valid institutional email for 2FA OTP delivery').optional(),
   departmentId: z.string().optional().nullable(),
   role: z.enum([ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_USER]).optional(),
   isActive: z.boolean().optional(),
@@ -76,6 +79,7 @@ router.get('/departments', async (_req: Request, res: Response, next: NextFuncti
             ? {
                 id: u._id.toString(),
                 username: u.username,
+                email: u.email || null,
                 isActive: u.isActive,
               }
             : null,
@@ -127,6 +131,7 @@ router.post('/departments', async (req: Request, res: Response, next: NextFuncti
 
       const userResult = await db.collection('users').insertOne({
         username: data.initialUsername,
+        email: data.initialEmail || null,
         passwordHash,
         role: ROLES.DEPARTMENT_USER,
         departmentId: deptResult.insertedId,
@@ -138,6 +143,7 @@ router.post('/departments', async (req: Request, res: Response, next: NextFuncti
       createdUser = {
         id: userResult.insertedId.toString(),
         username: data.initialUsername,
+        email: data.initialEmail || null,
       };
     }
 
@@ -315,6 +321,7 @@ router.get('/users', async (_req: Request, res: Response, next: NextFunction) =>
       data: users.map((u) => ({
         id: u._id.toString(),
         username: u.username,
+        email: u.email || null,
         role: u.role,
         isActive: u.isActive,
         department: u.department
@@ -401,6 +408,7 @@ router.post('/users', async (req: Request, res: Response, next: NextFunction) =>
 
     const insertResult = await db.collection('users').insertOne({
       username: data.username,
+      email: data.email,
       passwordHash,
       role: data.role,
       departmentId: deptObjectId,
@@ -415,7 +423,7 @@ router.post('/users', async (req: Request, res: Response, next: NextFunction) =>
       action: 'USER_CREATED',
       entityType: 'user',
       entityId: insertResult.insertedId,
-      details: { username: data.username, role: data.role, departmentId: data.departmentId },
+      details: { username: data.username, email: data.email, role: data.role, departmentId: data.departmentId },
     });
 
     res.status(201).json({
@@ -424,6 +432,7 @@ router.post('/users', async (req: Request, res: Response, next: NextFunction) =>
       data: {
         id: insertResult.insertedId.toString(),
         username: data.username,
+        email: data.email,
         role: data.role,
         departmentId: data.departmentId || null,
         isActive: true,
@@ -469,6 +478,10 @@ router.patch('/users/:id', async (req: Request, res: Response, next: NextFunctio
       updates.role = data.role;
     }
 
+    if (data.email !== undefined) {
+      updates.email = data.email;
+    }
+
     if (data.isActive !== undefined) {
       updates.isActive = data.isActive;
     }
@@ -510,6 +523,7 @@ router.patch('/users/:id', async (req: Request, res: Response, next: NextFunctio
       data: {
         id: user._id.toString(),
         username: data.username || user.username,
+        email: updates.email !== undefined ? updates.email : (user.email || null),
         role: updates.role || user.role,
         isActive: updates.isActive !== undefined ? updates.isActive : user.isActive,
         departmentId: updates.departmentId !== undefined ? (updates.departmentId ? updates.departmentId.toString() : null) : (user.departmentId ? user.departmentId.toString() : null),

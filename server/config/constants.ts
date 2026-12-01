@@ -56,3 +56,9 @@ export type UserRole = (typeof ROLES)[keyof typeof ROLES];
 
 export const COOKIE_NAME = 'abs_session';
 
+// Two-Factor Email OTP Configuration
+export const OTP_EXPIRY_SECONDS = parseInt(process.env.OTP_EXPIRY_SECONDS || '300', 10); // 5 minutes
+export const OTP_RESEND_COOLDOWN_SECONDS = 30;
+export const OTP_MAX_ATTEMPTS = 5;
+export const OTP_MAX_RESENDS = 3;
+

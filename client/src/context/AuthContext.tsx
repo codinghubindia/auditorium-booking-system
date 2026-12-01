@@ -1,12 +1,18 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User } from '../types/index.js';
-import { authApi } from '../api/auth.api.js';
+import { authApi, OtpChallengeResponse } from '../api/auth.api.js';
+
+export type LoginResult =
+  | { requires2FA: true; challenge: OtpChallengeResponse }
+  | { requires2FA: false; user: User };
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isOffline: boolean;
-  login: (credentials: { username: string; password: string }) => Promise<User>;
+  login: (credentials: { username: string; password: string }) => Promise<LoginResult>;
+  verifyOtp: (challengeToken: string, otp: string) => Promise<User>;
+  resendOtp: (challengeToken: string) => Promise<OtpChallengeResponse>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -64,10 +70,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshUser();
   }, []);
 
-  const login = async (credentials: { username: string; password: string }): Promise<User> => {
+  const login = async (credentials: { username: string; password: string }): Promise<LoginResult> => {
     const data = await authApi.login(credentials);
+    if (data.requires2FA) {
+      return { requires2FA: true, challenge: data };
+    }
+    setUser(data.user);
+    return { requires2FA: false, user: data.user };
+  };
+
+  const verifyOtp = async (challengeToken: string, otp: string): Promise<User> => {
+    const data = await authApi.verifyOtp({ challengeToken, otp });
     setUser(data.user);
     return data.user;
+  };
+
+  const resendOtp = async (challengeToken: string): Promise<OtpChallengeResponse> => {
+    return authApi.resendOtp(challengeToken);
   };
 
   const logout = async () => {
@@ -82,7 +101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isOffline, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, isLoading, isOffline, login, verifyOtp, resendOtp, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

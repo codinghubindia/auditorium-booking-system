@@ -74,6 +74,21 @@ export async function initializeIndexes() {
     { name: 'idx_audit_actor_created' }
   );
 
+  // 6. Login OTP Challenges Indexes (2FA)
+  console.log('-> Creating indexes for `loginOtps`...');
+  await db.collection('loginOtps').createIndex(
+    { challengeId: 1 },
+    { unique: true, name: 'idx_otp_challenge_unique' }
+  );
+  await db.collection('loginOtps').createIndex(
+    { userId: 1, usedAt: 1 },
+    { name: 'idx_otp_user_active' }
+  );
+  await db.collection('loginOtps').createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0, name: 'idx_otp_ttl_expiry' }
+  );
+
   console.log('[INDEXES] All database indexes created successfully!');
 }
 
