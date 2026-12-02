@@ -62,7 +62,7 @@ export async function seedDatabase() {
   // 3. Seed Super Admin User
   console.log('\n[3/4] Seeding Super Admin account...');
   const adminUsername = (process.env.ADMIN_INITIAL_USERNAME || 'superadmin').toLowerCase();
-  const adminPassword = process.env.ADMIN_INITIAL_PASSWORD || 'ChangeMeAdmin2026!';
+  const adminPassword = process.env.ADMIN_INITIAL_PASSWORD || 'Admin@123';
   const adminEmail = process.env.ADMIN_INITIAL_EMAIL?.trim().toLowerCase() || null;
 
   const existingAdmin = await db.collection('users').findOne({ username: adminUsername });

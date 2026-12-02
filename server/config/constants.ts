@@ -31,12 +31,7 @@ export const DEFAULT_VENUES = [
   { name: 'SJB Hall 1', code: 'SJB1' },
   { name: 'SJB Hall 2', code: 'SJB2' },
   { name: 'Conference Room', code: 'CONF' },
-  { name: 'Placement Room', code: 'PLACE' },
-  { name: 'MBA Seminar Hall', code: 'MBA_HALL' },
-  { name: 'Digital Library Interactive Hall', code: 'LIB_HALL' },
-  { name: 'Incubation & Innovation Lab', code: 'INCUB_LAB' },
-  { name: 'Open Air Amphitheatre', code: 'AMPHI' },
-  { name: 'Board of Governors Syndicate Room', code: 'SYND_ROOM' },
+  { name: 'Placement Room', code: 'PLACE' }
 ] as const;
 
 export const DEFAULT_DEPARTMENTS = [
