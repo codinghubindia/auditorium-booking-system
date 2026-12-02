@@ -640,6 +640,14 @@ router.post('/logout', async (req: Request, res: Response) => {
     sameSite: 'lax',
   });
 
+  // Clear same-origin HTTPS cookie (SameSite=Lax, Secure=true)
+  res.clearCookie(COOKIE_NAME, {
+    path: '/',
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+  });
+
   // Clear fallback root path cookie
   res.clearCookie(COOKIE_NAME, { path: '/' });
 

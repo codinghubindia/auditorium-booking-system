@@ -64,11 +64,15 @@ export function getSessionCookieOptions(): CookieOptions {
   const expiresInSeconds = parseInt(process.env.SESSION_EXPIRY_SECONDS || '86400', 10);
   const configuredSameSite = process.env.COOKIE_SAME_SITE as 'none' | 'lax' | 'strict' | undefined;
   const sameSite = configuredSameSite || (isProduction ? 'none' : 'lax');
+  const secure =
+    process.env.COOKIE_SECURE !== undefined
+      ? process.env.COOKIE_SECURE.toLowerCase() === 'true'
+      : sameSite === 'none' || isProduction;
 
   return {
     httpOnly: true,
-    secure: isProduction ? true : false,
-    sameSite: sameSite,
+    secure,
+    sameSite,
     maxAge: expiresInSeconds * 1000,
     path: '/',
   };
