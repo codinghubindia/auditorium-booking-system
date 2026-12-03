@@ -10,6 +10,7 @@
     "dev:server": "tsx watch server/index.ts",
     "seed": "tsx server/scripts/seed.ts",
     "user:set-email": "tsx server/scripts/set-user-email.ts",
+    "maintenance:backup-cleanup": "tsx server/scripts/backup-and-cleanup.ts",
     "clean": "tsx server/scripts/clean-database.ts",
     "init:indexes": "tsx server/scripts/init-indexes.ts",
     "client:dev": "npm --prefix client run dev",

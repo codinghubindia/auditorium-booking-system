@@ -69,3 +69,28 @@ docker compose exec -T backup mongorestore --uri="$MONGODB_URI" --archive=/backu
 ```bash
 tar -xzf storage/backups/uploads/uploads-YYYY-MM-DD_HH-MM-SS.tar.gz -C storage/uploads
 ```
+
+---
+
+## 5. Data Retention Policy (`DATA_RETENTION_MONTHS=4`)
+
+To retain only the latest **4 months** of booking history and uploaded files (while keeping users, departments, venues, and future bookings intact):
+
+1. Set `DATA_RETENTION_MONTHS=4` in `.env`.
+2. Preview what will be backed up and deleted without making changes:
+   ```bash
+   # Native (Windows / Linux without Docker)
+   npm run maintenance:backup-cleanup -- --dry-run
+
+   # Inside Docker
+   docker compose exec app npm run maintenance:backup-cleanup -- --dry-run
+   ```
+3. Run live backup + 4-month retention cleanup:
+   ```bash
+   # Native (Windows / Linux)
+   npm run maintenance:backup-cleanup
+
+   # Inside Docker
+   docker compose exec app npm run maintenance:backup-cleanup
+   ```
+   *(The script always completes both database and uploads backups before deleting expired bookings older than `DATA_RETENTION_MONTHS` and their attached/orphaned documents.)*
